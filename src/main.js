@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeWarmup } from './core/warmup.js';
 import '@fontsource/black-han-sans'; import '@fontsource/do-hyeon'; import '@fontsource/jua'; import '@fontsource/nanum-gothic/400.css'; import '@fontsource/nanum-gothic/800.css'; import '@fontsource/nanum-myeongjo'; import '@fontsource/nanum-myeongjo/800.css'; import '@fontsource/east-sea-dokdo'; import '@fontsource/gugi'; import '@fontsource/nanum-pen-script';
 import * as layout from './core/layout.js';
 import { Builder } from './core/builder.js';
@@ -42,11 +43,13 @@ async function boot() {
   progress(.88, '비를 뿌리는 중'); await wait(); renderer.setRenderTarget(post.main); await renderer.compileAsync(scene, camera); await renderer.compileAsync(post.overlay, camera); renderer.setRenderTarget(null); progress(.95); await wait(); camera.position.set(0, 4, -30); world.update(0, camera, true); bakeEnv(renderer, scene, [0, 4, -30]); for (const u of G.reflect) u.uPlanarOn.value = 0;
   const clock = { t: 0, last: performance.now() }; let frames = 0, fpsT = 0, fps = 0, audio = null, running = false;
   const step = (dt) => { clock.t += dt; G.uTime.value = clock.t % 3600; G.uFrame.value++; lights.update(dt, clock.t); if (!shot) player.update(dt); for (const u of ctx.updates) u(dt, clock.t); camera.updateMatrixWorld(); world.update(dt, camera); rain.update(dt, camera); audio?.update(dt, camera, player); if (world.gi) gi.update(gi.sweep < 40 ? 24 : 8, .06, 40); renderer.info.reset(); post.render(dt); };
-  const loop = () => { const n = performance.now(), dt = Math.min(.05, (n - clock.last) / 1000); clock.last = n; step(dt); frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; } requestAnimationFrame(loop); };
+  const loop = () => { const n = performance.now(), dt = Math.min(.05, (n - clock.last) / 1000); clock.last = n; step(dt); frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; } if (!running && warm.far.length && frames % 6 === 5) warm.one(warm.far.shift()); requestAnimationFrame(loop); };
   $('#go').addEventListener('click', async () => { $('#start').classList.add('off'); $('#hud').hidden = false; running = true; player.lock(); if (!audio) { try { const { AudioWorld } = await import('./audio/audio.js'); audio = new AudioWorld(ctx); lights.onThunder = (d, i, dir) => audio.thunder?.(d, i, dir); player.onStep = (s) => audio.step?.(s); } catch (e) { console.error('audio', e); } } });
   addEventListener('keydown', (e) => { if (e.code === 'KeyH') $('#hud').hidden = !$('#hud').hidden; if (e.code === 'KeyM') audio?.toggleMute?.(); if (/^Digit[123]$/.test(e.code)) { post.setQuality(+e.code[5]); resize(); } });
   setInterval(() => { const d = new Date(); $('#rec').textContent = 'REC'; $('#clock').textContent = d.toLocaleString('sv') + '\nCAM 02'; }, 500);
-  progress(1, '준비되었습니다.'); $('#go').hidden = false; $('#bar').style.visibility = 'hidden';
+  const warm = makeWarmup(renderer, scene, camera, post.main);
+  for (let i = 0; i < warm.near.length; i++) { warm.one(warm.near[i]); if (i % 3 === 2) { warm.flush(); progress(.95 + .045 * i / warm.near.length, '빗물을 입히는 중'); await wait(); } }
+  step(0); warm.flush(); progress(1, '준비되었습니다.'); $('#go').hidden = false; $('#bar').style.visibility = 'hidden';
   const map = makeMap({ spots: SPOTS, region: ctx.region, player, onGo: (s) => { const p = player; p.pos.set(s.x, 0, s.z); p.y = ctx.region.ground(s.x, s.z, s.y !== undefined ? s.y + .5 : 1e9); p.yaw = p.sy = s.yaw * Math.PI / 180; p.pitch = p.sp = 0; p.vel.set(0, 0, 0); camera.position.set(s.x, p.y + 1.62, s.z); post.cut(); world.update(0, camera, true); player.lock(); } });
   window.__app = { THREE, world, map, region: ctx.region, scene, camera, renderer, post, gi, G, player, ctx, lights, rain, step, get fps() { return fps; }, loadMs: performance.now() - t0, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, load: window.__app.loadMs }) };
   /* 스크린샷용: 위치/각도 고정 후 n프레임 진행 */

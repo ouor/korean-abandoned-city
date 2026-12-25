@@ -116,12 +116,14 @@ for k in order:
     for b,(a,c) in BRIDGES:
         if b==k: keep&=~((Z>a+3)&(Z<c-3))
     if k in UNDER: a,c=UNDER[k]; keep&=~((Z>a-6)&(Z<c+6)); 
+    if k=='rail': keep&=~(Z<-354)               # 터널 위는 산을 그대로 둔다
     if k=='exp': keep&=~((X>1210)&(X<1470))     # 하천 고가교
     hw=r['hw']; e=(D-hw-(.9 if r['kind']!='trail' else .3)).clamp(min=0); cut,fil=(1/1.0,1/1.6) if r['kind']!='trail' else (1.2,1.1); g=torch.minimum(torch.maximum(H,Y-.10-e*fil),Y-.10+e*cut); g=torch.where(D<hw+.2,Y-.40 if r['kind'] not in('trail',) else Y-.05,g); 
     lim={'trail':10,'exp':90,'main_n':50,'cross_w':50,'main_s':60}.get(k,26); H=torch.where(keep&(D<lim),g,H)
     if r['kind']=='rail': railD=torch.minimum(railD,torch.where(keep,D-hw,1e9))
     elif r['kind']=='trail': trailD=torch.minimum(trailD,D)
     elif r['kind']!='levee': roadD=torch.minimum(roadD,torch.where(keep,D-hw,1e9))
+D,_,_,_=near(RS['rail']['p']); H=torch.where((Z<=-353)&(Z>-440)&(D<46),torch.minimum(H,13.5+(-353-Z).clamp(min=0)*.95+(D-7).clamp(min=0)*.8),H)   # 터널 갱구 위 비탈
 # 고속도로 아래 통로: 도로면을 지형에서 비운다(암거 벽은 구조물로)
 for k in UNDER:
     a,c=UNDER[k]; D,_,Y,_=near(RS[k]['p']); H=torch.where((Z>a-16)&(Z<c+10)&(D<RS[k]['hw']+2.4),torch.minimum(H,Y-.4),H)

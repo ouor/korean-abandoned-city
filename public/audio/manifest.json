@@ -1,0 +1,140 @@
+{
+ "far": [
+  "far_0.ogg",
+  "far_1.ogg"
+ ],
+ "near": [
+  "near_0.ogg"
+ ],
+ "drops": [
+  "drops_0.ogg"
+ ],
+ "leaves": [
+  "leaves_0.ogg"
+ ],
+ "reeds": [
+  "reeds_0.ogg"
+ ],
+ "river": [
+  "river_0.ogg"
+ ],
+ "wind": [
+  "wind_0.ogg"
+ ],
+ "metalRoof": [
+  "metalRoof_0.ogg",
+  "metalRoof_1.ogg"
+ ],
+ "shutter": [
+  "shutter_0.ogg",
+  "shutter_1.ogg"
+ ],
+ "puddle": [
+  "puddle_0.ogg"
+ ],
+ "drip": [
+  "drip_0.ogg",
+  "drip_1.ogg"
+ ],
+ "vending": [
+  "vending_0.ogg"
+ ],
+ "humLamp": [
+  "humLamp_0.ogg"
+ ],
+ "thunder": [
+  "thunder_0.ogg",
+  "thunder_1.ogg",
+  "thunder_2.ogg",
+  "thunder_3.ogg"
+ ],
+ "creak": [
+  "creak_0.ogg",
+  "creak_1.ogg",
+  "creak_2.ogg",
+  "creak_3.ogg",
+  "creak_4.ogg",
+  "creak_5.ogg",
+  "creak_6.ogg"
+ ],
+ "rattle": [
+  "rattle_0.ogg",
+  "rattle_1.ogg",
+  "rattle_2.ogg",
+  "rattle_3.ogg"
+ ],
+ "bang": [
+  "bang_0.ogg",
+  "bang_1.ogg",
+  "bang_2.ogg",
+  "bang_3.ogg"
+ ],
+ "zap": [
+  "zap_0.ogg",
+  "zap_1.ogg",
+  "zap_2.ogg",
+  "zap_3.ogg"
+ ],
+ "step_asphalt": [
+  "step_asphalt_0.ogg",
+  "step_asphalt_1.ogg",
+  "step_asphalt_2.ogg",
+  "step_asphalt_3.ogg",
+  "step_asphalt_4.ogg",
+  "step_asphalt_5.ogg",
+  "step_asphalt_6.ogg",
+  "step_asphalt_7.ogg"
+ ],
+ "step_puddle": [
+  "step_puddle_0.ogg",
+  "step_puddle_1.ogg",
+  "step_puddle_2.ogg",
+  "step_puddle_3.ogg",
+  "step_puddle_4.ogg",
+  "step_puddle_5.ogg",
+  "step_puddle_6.ogg"
+ ],
+ "step_dirt": [
+  "step_dirt_0.ogg",
+  "step_dirt_1.ogg",
+  "step_dirt_2.ogg",
+  "step_dirt_3.ogg",
+  "step_dirt_4.ogg",
+  "step_dirt_5.ogg",
+  "step_dirt_6.ogg",
+  "step_dirt_7.ogg"
+ ],
+ "step_indoor": [
+  "step_indoor_0.ogg",
+  "step_indoor_1.ogg",
+  "step_indoor_2.ogg",
+  "step_indoor_3.ogg",
+  "step_indoor_4.ogg",
+  "step_indoor_5.ogg",
+  "step_indoor_6.ogg",
+  "step_indoor_7.ogg"
+ ],
+ "step_wood": [
+  "step_wood_0.ogg",
+  "step_wood_1.ogg",
+  "step_wood_2.ogg",
+  "step_wood_3.ogg",
+  "step_wood_4.ogg",
+  "step_wood_5.ogg"
+ ],
+ "carRoof": [
+  "carRoof_0.ogg"
+ ],
+ "awning": [
+  "awning_0.ogg",
+  "awning_1.ogg"
+ ],
+ "glass": [
+  "glass_0.ogg",
+  "glass_1.ogg"
+ ],
+ "gutter": [
+  "gutter_0.ogg",
+  "gutter_1.ogg"
+ ]
+}

@@ -46,7 +46,7 @@ vec3 ycc(float Y,vec2 c){ float t=Y-c.y; return max(vec3(t+c.x,Y+c.y,t-c.x),0.);
 // 조사도 E. lamp = 인공광 4개의 간접 조사도
 vec3 giE(vec3 P,vec3 N,out vec4 lamp){ vec3 q=P+N*.62; vec4 a,b,c; probe(q,a,b,c); float edge=inR(P); float Y=max(a.x+dot(a.yzw,N),a.x*.12);
   vec3 out0=PI*skyBase(vec3(0,.6,0))*(vec3(.46+.40*N.y)+vec3(.062,.052,.036)*(1.-N.y)); if(edge<1.) out0*=openO(P,N); vec3 E=mix(out0,ycc(Y,b.xy*(Y/max(a.x,1e-3))),edge*uGiOn); lamp=max(c,0.)*uLI*edge; float fl=1.+max(dot(N,uFlashDir),0.)*2.; return E*1.5*(1.+uFlash*3.2*fl); }
-float skyVis(vec3 P,vec3 R,vec3 N){ float ed=inR(P); if(ed<=0.) return .285*openO(P,N); vec4 a,b,c; probe(P+N*.5,a,b,c); float Y=a.x+dot(a.yzw,R)*1.1; return max(Y,.02); }
+float skyVis(vec3 P,vec3 R,vec3 N){ float ed=inR(P); if(ed<=0.) return .285*mix(1.,.55,step(P.y+.7,rainHit(P.xz+N.xz*.35))); vec4 a,b,c; probe(P+N*.5,a,b,c); float Y=a.x+dot(a.yzw,R)*1.1; return max(Y,.02); }
 // ---- 복셀 그림자 광선
 float voxShadow(vec3 a,vec3 b,float j){ vec3 d=b-a; float L=length(d); d/=L; float st=.22, t=.35+j*st; for(int i=0;i<90;i++){ if(t>L-.7) break; vec3 u=(a+d*t-RMIN)/(RMAX-RMIN); if(texture(tVox,u).a>.5) return 0.; t+=st; } return 1.; }
 float rainExposure(vec3 P,vec3 N){ vec3 q=P+N*.22; float e=0.; for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.22; e+=smoothstep(-.35,-.05,q.y-rainHit(q.xz+o)); } return e*.25; }

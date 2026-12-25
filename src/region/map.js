@@ -1,4 +1,4 @@
-import planUrl from '../../docs/plan.jpg';
+import planUrl from '../../docs/map.jpg';
 /* 이동 지도(Tab). 도시계획도 위의 지점을 누르면 그 자리로 간다. */
 export function makeMap({ spots, region, player, onGo }) {
   const el = document.createElement('div'); el.id = 'map'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '이동 지도'); const x0 = -1130, z0 = -1010, w = 2260, h = 2260, pct = (x, z) => [((x - x0) / w * 100).toFixed(2) + '%', ((z - z0) / h * 100).toFixed(2) + '%'];

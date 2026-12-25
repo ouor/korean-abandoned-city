@@ -54,12 +54,15 @@ vec3 envSpec(vec3 P,vec3 N,vec3 R,float rough){ vec3 r=R; vec3 C=vec3(0.,4.,-30.
  float eR=inR(P); vec3 op=skyBase(R)*mix(.30,1.,smoothstep(-.02-rough*.3,.16+rough*.3,R.y)); vec3 e=uEnvOn>.5&&eR>0.?mix(op,textureLod(tEnv,r*vec3(-1.,1.,1.),rough*5.5).rgb,eR):op; return e*sat(skyVis(P,R,N)*3.5)*(1.+uFlash*3.5); }
 vec4 beads(vec2 uv,float t){ vec4 r=vec4(0); for(int k=0;k<2;k++){ float s=k==0?70.:150.; vec2 g=uv*s,i=floor(g),f=fract(g)-.5; vec2 h=fract(sin(vec2(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3))))*43758.5453); vec2 o=f-(h-.5)*.5; float rad=.12+.26*h.x; float d=length(o); float m=smoothstep(rad,rad*.6,d)*step(.35,h.y); r.xy+=o/rad*m; r.z=max(r.z,m);} return r; }
 `;
+/* 재질마다 다른 숫자는 유니폼으로 넘긴다. #define에 박으면 기능이 같은 재질도 프로그램이 따로 생겨 첫 로딩이 길어진다. */
+const NUMS = ['METAL', 'ROUGH', 'BUMP', 'SIZE', 'STREAK', 'POROS', 'MOSS', 'SIZE2', 'PEEL', 'RUST', 'ATEST', 'FADE', 'EMISSIVE', 'BEADS', 'DUST'];
 const FS = /* glsl */`
 precision highp float; precision highp sampler2D; precision highp sampler3D;
 in vec3 vP,vN,vC; in vec2 vUv; flat in vec4 vX; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 ${COMMON}
 ${SURF}
 uniform sampler2D tA,tB,tA2,tB2,tMA,tMB,tMap; uniform vec3 uTint; uniform float uPlanar;
+uniform float ${NUMS.map(k => 'n_' + k).join(',')};
 #ifdef WINDOW
 vec3 room(vec3 P,vec3 N,vec3 V,vec2 uv,out float sheet){
   vec3 T=normalize(cross(vec3(0,1,0),N)); vec3 rd=-V; vec3 d=vec3(dot(rd,T),rd.y,-dot(rd,N)); vec2 sz=vec2(4.2,3.3); vec2 c=floor(uv/sz); vec2 f=uv-c*sz; vec4 h=vec4(fract(sin(dot(c+floor(vX.y*64.),vec2(12.99,78.23)))*43758.5),0,0,0); h.y=fract(h.x*17.3); h.z=fract(h.x*91.7); h.w=fract(h.x*233.1);
@@ -177,8 +180,9 @@ export class Materials {
     if (this.cache.has(key)) return this.cache.get(key); const p = this.defs[key]; if (!p) { console.warn('unknown material', key); return this.get('concrete'); }
     const T = this.tex, s = T[p.set ?? 'metal'], s2 = p.set2 ? T[p.set2] : null; const d = { METAL: num(p.metalA ?? 0), ROUGH: num(p.map ? (p.rough ?? .55) : (p.rough ?? 1)), BUMP: num(p.bump ?? 1), BUMPON: (p.bump ?? 1) > 0 ? 1 : 0, SIZE: num(s.size), SEEDOFF: '1.', STREAK: num(p.streak ?? 0), POROS: num(p.porosity ?? .5), MOSS: num(p.moss ?? 0), MOSSON: p.moss ? 1 : 0 };
     if (s2) { d.HAS2 = 1; d.SIZE2 = num(s2.size); } if (p.peel) d.PEEL = num(p.peel); if (p.rust) d.RUST = num(p.rust); if (p.map) d.MAP = 1; if (p.alphaTest) d.ATEST = num(p.alphaTest); if (p.fade) d.FADE = num(p.fade); if (p.double) d.DOUBLE = 1; if (p.window) d.WINDOW = 1; if (p.glass) d.GLASS = 1; if (p.foliage) d.FOLIAGE = 1; if (p.sway) d.SWAY = 1; if (p.emissive) d.EMISSIVE = num(p.emissive); if (p.beads) d.BEADS = num(p.beads); if (p.dust) d.DUST = num(p.dust); if (p.coat) d.COAT = 1; if (p.transparent) d.TRANSP = 1;
+    const nu = {}; for (const k of NUMS) { nu['n_' + k] = { value: k in d ? parseFloat(d[k]) : 0 }; if (k in d) d[k] = 'n_' + k; }
     const m = new THREE.ShaderMaterial({ name: key, glslVersion: THREE.GLSL3, defines: d, vertexShader: VS, fragmentShader: FS, side: p.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!p.transparent, depthWrite: !p.transparent, polygonOffset: !!p.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-      uniforms: { ...G, tA: { value: s.a }, tB: { value: s.b }, tA2: { value: s2?.a ?? null }, tB2: { value: s2?.b ?? null }, tMA: { value: T.moss.a }, tMB: { value: T.moss.b }, tMap: { value: p.map ?? null }, uTint: { value: new THREE.Color(p.tint ?? 0xffffff) } } });
+      uniforms: { ...G, ...nu, tA: { value: s.a }, tB: { value: s.b }, tA2: { value: s2?.a ?? null }, tB2: { value: s2?.b ?? null }, tMA: { value: T.moss.a }, tMB: { value: T.moss.b }, tMap: { value: p.map ?? null }, uTint: { value: new THREE.Color(p.tint ?? 0xffffff) } } });
     if (p.transparent) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
     this.cache.set(key, m); return m;
   }
