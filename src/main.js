@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+import '@fontsource/black-han-sans'; import '@fontsource/do-hyeon'; import '@fontsource/jua'; import '@fontsource/nanum-gothic/400.css'; import '@fontsource/nanum-gothic/800.css'; import '@fontsource/nanum-myeongjo'; import '@fontsource/nanum-myeongjo/800.css'; import '@fontsource/east-sea-dokdo'; import '@fontsource/gugi'; import '@fontsource/nanum-pen-script';
+import * as layout from './core/layout.js';
+import { Builder } from './core/builder.js';
+import { makeTextures } from './core/textures.js';
+import { Materials } from './core/materials.js';
+import { GI } from './core/gi.js';
+import { G } from './core/glsl.js';
+import { Post } from './core/post.js';
+import { Rain } from './fx/rain.js';
+import { makeSky, bakeRainOcc, bakeEnv } from './core/sky.js';
+import { Player } from './player.js';
+import { Lights } from './fx/lights.js';
+const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
+const MODS = Q.get('only') ? Q.get('only').split(',') : ['ground', 'buildings', 'interiors', 'props', 'vehicles', 'vegetation', 'distant'];
+const canvas = $('#c'), shot = Q.has('shot');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: shot });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; renderer.autoClear = true;
+const progress = (p, t) => { if (shot) console.log('[t]', p.toFixed(2), renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? 7937).slice(0, 60)); $('#bar i').style.width = (p * 100).toFixed(0) + '%'; if (t) $('#msg').textContent = t; };
+const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; const camera = new THREE.PerspectiveCamera(74, 1, .06, 1600);
+const wait = () => new Promise(r => setTimeout(r, 0));
+
+async function boot() {
+  const t0 = performance.now(); progress(.04, '표면을 적시는 중'); await wait();
+  const mats = new Materials(makeTextures(renderer)); progress(.12, '거리를 짓는 중'); await wait();
+  const ctx = { THREE, Builder, builders: [], mats, layout, scene, camera, renderer, G, rng: layout.rng, updates: [], colliders: [], drips: [], emitters: [], loadFonts };
+  await gather0(ctx);
+  const meshes = []; for (const b of ctx.builders) { meshes.push(...b.build(mats, scene)); ctx.colliders.push(...b.colliders); ctx.drips.push(...b.drips); ctx.emitters.push(...b.emitters); }
+  progress(.55, '빛이 스미는 길을 찾는 중'); await wait();
+  const gi = new GI(renderer); for (const m of meshes) if (!mats.noGI(m.userData.key) && m.name.split(':')[0] !== 'distant') gi.addMesh(m, mats.avg(m.userData.key)); for (const b of ctx.builders) for (const f of b.fills) gi.fill(f.box, f.color); gi.upload(layout.groundHeight); gi.vox = null; progress(.68); await wait();
+  bakeRainOcc(renderer, scene, meshes.filter(m => !mats.noGI(m.userData.key) && m.name.split(':')[0] !== 'distant'), layout);
+  const sky = makeSky(scene), lights = new Lights(ctx), rain = new Rain(ctx), post = new Post(renderer, scene, camera, ctx), player = new Player(camera, ctx, canvas);
+  for (let i = 0; i < 6; i++) { for (let k = 0; k < 6; k++) gi.update(80, i ? .3 : 1, 40); renderer.getContext().finish?.(); progress(.7 + i * .03, '빛이 스미는 길을 찾는 중'); await wait(); }
+  bakeEnv(renderer, scene, [0, 4, -30]); progress(.93, '비를 뿌리는 중'); await wait();
+  const resize = () => { const w = +Q.get('w') || innerWidth, h = +Q.get('h') || innerHeight; post.resize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+  const clock = { t: 0, last: performance.now() }; let frames = 0, fpsT = 0, fps = 0, audio = null, running = false;
+  const step = (dt) => { clock.t += dt; G.uTime.value = clock.t % 3600; G.uFrame.value++; lights.update(dt, clock.t); if (!shot) player.update(dt); for (const u of ctx.updates) u(dt, clock.t); camera.updateMatrixWorld(); rain.update(dt, camera); audio?.update(dt, camera, player); gi.update(gi.sweep < 40 ? 24 : 8, .06, 40); renderer.info.reset(); post.render(dt); };
+  const loop = () => { const n = performance.now(), dt = Math.min(.05, (n - clock.last) / 1000); clock.last = n; step(dt); frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; } requestAnimationFrame(loop); };
+  $('#go').addEventListener('click', async () => { $('#start').classList.add('off'); $('#hud').hidden = false; running = true; player.lock(); if (!audio) { try { const { AudioWorld } = await import('./audio/audio.js'); audio = new AudioWorld(ctx); lights.onThunder = (d, i, dir) => audio.thunder?.(d, i, dir); player.onStep = (s) => audio.step?.(s); } catch (e) { console.error('audio', e); } } });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyH') $('#hud').hidden = !$('#hud').hidden; if (e.code === 'KeyM') audio?.toggleMute?.(); if (/^Digit[123]$/.test(e.code)) { post.setQuality(+e.code[5]); resize(); } });
+  setInterval(() => { const d = new Date(); $('#rec').textContent = 'REC'; $('#clock').textContent = d.toLocaleString('sv') + '\nCAM 02'; }, 500);
+  progress(1, '준비되었습니다.'); $('#go').hidden = false; $('#bar').style.visibility = 'hidden';
+  window.__app = { THREE, scene, camera, renderer, post, gi, G, player, ctx, lights, rain, step, get fps() { return fps; }, loadMs: performance.now() - t0, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, load: window.__app.loadMs }) };
+  /* 스크린샷용: 위치/각도 고정 후 n프레임 진행 */
+  window.__view = async (x, y, z, yaw, pitch = 0, n = 40, fov) => { if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.position.set(x, y, z); camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ'); post.cut?.(); for (let i = 0; i < n; i++) { step(1 / 60); if (i % 8 === 7) await wait(); } return window.__app.info(); };
+  if (shot) { $('#start').style.display = 'none'; window.__ready = true; } else requestAnimationFrame(loop);
+}
+async function gather0(ctx) { const { gather } = await import('./core/gather.js'); await gather(MODS, ctx, (p) => progress(.12 + p * .4)); }
+/* 캔버스에 쓰기 전에 한글 글꼴 조각을 불러온다: await ctx.loadFonts(전체문자열) */
+async function loadFonts(text, fams = ['Black Han Sans', 'Do Hyeon', 'Jua', 'Nanum Gothic', '800 Nanum Gothic', 'Nanum Myeongjo', '800 Nanum Myeongjo', 'East Sea Dokdo', 'Gugi', 'Nanum Pen Script']) { await Promise.all(fams.map(f => { const w = f.startsWith('800 ') ? '800 ' : ''; return document.fonts.load(`${w}32px "${f.replace('800 ', '')}"`, text).catch(() => 0); })); }
+boot().catch(e => { console.error(e); $('#msg').textContent = '이 브라우저에서 장면을 시작하지 못했습니다. WebGL2를 지원하는 최신 브라우저로 열어 주세요.'; window.__ready = true; window.__fail = String(e); });

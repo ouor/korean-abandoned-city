@@ -1,0 +1,29 @@
+{
+  "name": "rain-old-town",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5198"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/black-han-sans": "^5.3.1",
+    "@fontsource/do-hyeon": "^5.3.1",
+    "@fontsource/east-sea-dokdo": "^5.3.1",
+    "@fontsource/gugi": "^5.3.1",
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/nanum-gothic": "^5.3.1",
+    "@fontsource/nanum-myeongjo": "^5.3.1",
+    "@fontsource/nanum-pen-script": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "private": true
+}
