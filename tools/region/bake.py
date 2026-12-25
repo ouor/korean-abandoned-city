@@ -159,15 +159,16 @@ for x0,z0,x1,z1,kd in farm:
     y=round(-1.35-.0006*(x0+x1)/2+((z0+z1)/2-560)*.0004+.62,2); L=math.hypot(x1-x0,z1-z0); dx,dz=(x1-x0)/L,(z1-z0)/L; t=((X-x0)*dx+(Z-z0)*dz).clamp(0,L); D=((X-x0-t*dx)**2+(Z-z0-t*dz)**2).sqrt(); m=(D<2.6)&(plotT==0)&(roadD>1.0)&(railD>1.0)&(dR>74); H=torch.where(m,y-.10-(D-1.5).clamp(min=0)*.35,H); farmD=torch.where(m,torch.minimum(farmD,D),farmD); FR.append(dict(kind=kd,a=[x0,z0],b=[x1,z1],y=y))
 # ───────── 토지피복 ─────────
 sm=F.avg_pool2d(H[None,None],5,1,2)[0,0]; gx=(torch.roll(sm,-1,1)-torch.roll(sm,1,1))/4;gz=(torch.roll(sm,-1,0)-torch.roll(sm,1,0))/4; slope=(gx*gx+gz*gz).sqrt(); lap=(F.avg_pool2d(H[None,None],31,1,15,count_include_pad=False)[0,0]-H)
-nf=noise(90,61,4); hill=ss(.10,.24,F.avg_pool2d(slope[None,None],15,1,7,count_include_pad=False)[0,0]+.10*ss(8,30,H)); forest=hill*ss(-.35,.15,nf+.35)*ss(1.5,8,roadD)*ss(1.0,2.6,trailD)*ss(2,7,railD); inlk=(lkn<8); forest=forest*(~((dD<62)&inA))*(dR>78)*(H>W_LAKE+.3 if False else torch.ones_like(H))
+nf=noise(90,61,4); hill=ss(.10,.24,F.avg_pool2d(slope[None,None],15,1,7,count_include_pad=False)[0,0]+.10*ss(8,30,H)); forest=hill*ss(-.35,.15,nf+.35)*ss(1.5,8,roadD)*ss(1.0,2.6,trailD)*ss(2,7,railD); inlk=(lkn<8); forest=forest*(1-ss(.85,1.15,slope))*(~((dD<62)&inA))*(dR>78)*(H>W_LAKE+.3 if False else torch.ones_like(H))
 for k,(x0,x1,z0,z1,y) in PADS.items(): forest=forest*(torch.maximum(torch.maximum(x0-X,X-x1),torch.maximum(z0-Z,Z-z1))>4)
 look=((X-196)**2+(Z+510)**2).sqrt(); forest=forest*ss(16,34,look+ (Z+540).clamp(max=0).abs()*1.5)*(town>6)*(plotT==0)*(farmD>4); forest=torch.where((lkn<4)&(H<W_LAKE+1),0*forest,forest)
 grass=torch.full((N,N),.34,device=dev)+.25*noise(40,71,3); kind=torch.full((N,N),.15,device=dev)   # kind: .15 잡풀 .4 억새 .65 갈대 .9 마른풀
 bn=(dR<56)&(u.abs()>28); grass=torch.where(bn,.75+.35*noise(35,72,3),grass); kind=torch.where(bn,torch.where(noise(70,73,2)>-.1,.65,.4),kind); lv=(dR>=56)&(dR<76)&(fade>.5); grass=torch.where(lv,.45+.3*noise(30,74,2),grass); kind=torch.where(lv,.4,kind)
 for n,(g_,k_) in dict(reed=(.95,.65),silver=(.85,.4),flood=(.30,.65),weed=(.55,.9),field=(.16,.9),house=(.25,.15)).items(): m=plotT==T_ID[n]; grass=torch.where(m,(g_+.35*noise(28,80+T_ID[n],3)),grass); kind=torch.where(m,torch.full_like(kind,k_),kind)
 grass=grass*(1-.75*forest)*ss(.0,1.2,roadD)*ss(-.6,1.4,railD+.8*ss(.2,.6,noise(20,77,2)))*ss(.4,1.3,trailD)*torch.where(farmD<1.3,.12,1.)*(H>W_RIVER+.15)*(~((lkn<0)&(H<W_LAKE+.2)))*(town>0); 
+stp=ss(.34,.55,slope)*(1-.6*ss(1.15,1.6,slope))*(1-forest)*(town>6)*(lkn>12)*(dD>70)*(plotT==0)*ss(.4,2.0,roadD)*ss(1.6,3.2,railD)*(H>W_RIVER+.4)*(dR>64); sg=(.42+.80*noise(22,79,3)).clamp(0,.85); grass=torch.maximum(grass,stp*sg); kind=torch.where(stp>.3,torch.where(noise(38,83,3)>.12,.40,torch.where(noise(30,84,2)>.0,.9,.15)),kind)
 wet=ss(.0,1.5,lap)*.35+.55*torch.exp(-(H-W_RIVER).clamp(min=0)*.8)*(dR<60)+(plotT==3)*.95+(plotT==1)*.45+(plotT==5)*.25+ss(.15,1.2,flow)*.5*ss(.05,.12,slope); wet=wet.clamp(0,1)
-bare=ss(.55,.95,slope)+(farmD<2.0)*.8+(plotT==5)*.8+((lkn<9)&(lkn>-6)&(H<W_LAKE+1.6))*.8; bare=bare.clamp(0,1)
+bare=ss(.55,.95,slope)*(.25+.75*ss(-.05,.35,noise(26,78,3)))+(farmD<2.0)*.8+(plotT==5)*.8+((lkn<9)&(lkn>-6)&(H<W_LAKE+1.6))*.8; bare=bare.clamp(0,1)
 occ=torch.zeros_like(H); 
 for sc in(6,15,40): occ+=((F.avg_pool2d(H[None,None],2*sc+1,1,sc,count_include_pad=False)[0,0]-H)/(sc*1.2)).clamp(0,1)
 opn=(1-occ*.55).clamp(.2,1)

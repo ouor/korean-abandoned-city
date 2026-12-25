@@ -131,6 +131,9 @@ void main(){
    vec4 bd=beads(W+seed,uTime)*ex; N=normalize(N+(T*bd.x+(wallish?vec3(0,1,0):vec3(0,0,1))*bd.y)*.30*BEADS); rough=mix(rough,.08,bd.z*.8*BEADS);
  #endif
   }
+#ifdef SOIL
+  rough=mix(rough,.92,.85); film*=.2;   // 흙은 물을 먹어 어두워질 뿐 번들거리지 않는다
+#endif
   rough=clamp(rough,.045,1.); alb=max(alb,vec3(.004));
   vec3 F0=mix(vec3(mix(.04,.025,film)),alb,metal); vec3 emi=vec3(0);
 #ifdef EMISSIVE
@@ -155,6 +158,9 @@ void main(){
 #endif
   vec3 dif=(E+El)/PI, spc=vec3(0); vec3 dd=vec3(0); float nv=sat(dot(N,V))+1e-3; lampDirect(vP,N,V,rough,F0,jit,dd,spc); dif+=dd;
   vec3 R=reflect(-V,N); R.y=wallish?R.y:max(R.y,.02); R=normalize(mix(R,N,pow(rough,4.))); vec3 es=envSpec(vP,Ng,R,rough); spc+=es*envBRDF(F0,rough,nv);
+#ifdef SOIL
+  spc*=.40;
+#endif
 #ifdef COAT
   { vec3 Nc=normalize(mix(N,Ng,.5)); vec3 Rc=reflect(-V,Nc); float f=.04+.96*pow(1.-sat(dot(Nc,V)),5.); spc=spc*(1.-f)+envSpec(vP,Ng,Rc,mix(.10,.55,sat(rough-.2)))*f; }
 #endif
@@ -179,7 +185,7 @@ export class Materials {
   get(key) {
     if (this.cache.has(key)) return this.cache.get(key); const p = this.defs[key]; if (!p) { console.warn('unknown material', key); return this.get('concrete'); }
     const T = this.tex, s = T[p.set ?? 'metal'], s2 = p.set2 ? T[p.set2] : null; const d = { METAL: num(p.metalA ?? 0), ROUGH: num(p.map ? (p.rough ?? .55) : (p.rough ?? 1)), BUMP: num(p.bump ?? 1), BUMPON: (p.bump ?? 1) > 0 ? 1 : 0, SIZE: num(s.size), SEEDOFF: '1.', STREAK: num(p.streak ?? 0), POROS: num(p.porosity ?? .5), MOSS: num(p.moss ?? 0), MOSSON: p.moss ? 1 : 0 };
-    if (s2) { d.HAS2 = 1; d.SIZE2 = num(s2.size); } if (p.peel) d.PEEL = num(p.peel); if (p.rust) d.RUST = num(p.rust); if (p.map) d.MAP = 1; if (p.alphaTest) d.ATEST = num(p.alphaTest); if (p.fade) d.FADE = num(p.fade); if (p.double) d.DOUBLE = 1; if (p.window) d.WINDOW = 1; if (p.glass) d.GLASS = 1; if (p.foliage) d.FOLIAGE = 1; if (p.sway) d.SWAY = 1; if (p.emissive) d.EMISSIVE = num(p.emissive); if (p.beads) d.BEADS = num(p.beads); if (p.dust) d.DUST = num(p.dust); if (p.coat) d.COAT = 1; if (p.transparent) d.TRANSP = 1;
+    if (s2) { d.HAS2 = 1; d.SIZE2 = num(s2.size); } if (p.peel) d.PEEL = num(p.peel); if (p.rust) d.RUST = num(p.rust); if (p.map) d.MAP = 1; if (p.alphaTest) d.ATEST = num(p.alphaTest); if (p.fade) d.FADE = num(p.fade); if (p.double) d.DOUBLE = 1; if (p.window) d.WINDOW = 1; if (p.glass) d.GLASS = 1; if (p.foliage) d.FOLIAGE = 1; if (p.sway) d.SWAY = 1; if (p.emissive) d.EMISSIVE = num(p.emissive); if (p.beads) d.BEADS = num(p.beads); if (p.dust) d.DUST = num(p.dust); if (p.coat) d.COAT = 1; if (p.soil) d.SOIL = 1; if (p.transparent) d.TRANSP = 1;
     const nu = {}; for (const k of NUMS) { nu['n_' + k] = { value: k in d ? parseFloat(d[k]) : 0 }; if (k in d) d[k] = 'n_' + k; }
     const m = new THREE.ShaderMaterial({ name: key, glslVersion: THREE.GLSL3, defines: d, vertexShader: VS, fragmentShader: FS, side: p.double ? THREE.DoubleSide : THREE.FrontSide, transparent: !!p.transparent, depthWrite: !p.transparent, polygonOffset: !!p.decal, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       uniforms: { ...G, ...nu, tA: { value: s.a }, tB: { value: s.b }, tA2: { value: s2?.a ?? null }, tB2: { value: s2?.b ?? null }, tMA: { value: T.moss.a }, tMB: { value: T.moss.b }, tMap: { value: p.map ?? null }, uTint: { value: new THREE.Color(p.tint ?? 0xffffff) } } });

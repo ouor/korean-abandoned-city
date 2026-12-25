@@ -24,14 +24,22 @@ void main(){ if(uPlanar>.5&&vP.y<uPlaneY+.02) discard;
  vec3 lit=mix(vec3(.040,.026,.014),vec3(.115,.070,.034),nD.r*.7+nC.b*.3)*(.6+.7*nD.g); alb=mix(alb,lit,smoothstep(.15,.6,forest)); float can=smoothstep(.2,.6,forest+.35*(nC.r-.5))*smoothstep(90.,330.,D); vec3 cc=mix(vec3(.020,.030,.016),vec3(.066,.055,.030),smoothstep(.40,.62,nA.g*.4+nB.r*.6)); cc*=.45+1.1*nC.g*nC.g*2.; alb=mix(alb,cc,can);
  // 바위와 절개면
  float rk=smoothstep(.26,.42,sl+.10*(nC.r-.5))*(1.-.75*smoothstep(.3,.7,forest)); vec2 ru=abs(Ng.x)>abs(Ng.z)?P.zy:P.xy; vec4 rA=texture(aR,ru*.18),rB=texture(bR,ru*.21); vec3 rock=rA.rgb*rA.rgb*vec3(.50,.45,.38)*(.45+.9*nB.g); rock=mix(rock,soil*1.2,smoothstep(.45,.65,nC.g)); alb=mix(alb,rock,rk);
+ vec2 cutN=vec2(0); if(rk>.01){ vec2 tx=abs(Ng.x)>abs(Ng.z)?vec2(0.,1.):vec2(1.,0.); float cx=ru.x; // 가로축
+  vec4 gA=texture(tNoise,vec2(cx*.17,P.y*.021)+.1),gA2=texture(tNoise,vec2((cx+.22)*.17,P.y*.021)+.1),gB=texture(tNoise,vec2(cx*.58,P.y*.085)+.4),gB2=texture(tNoise,vec2((cx+.09)*.58,P.y*.085)+.4);
+  float sy=P.y+cx*.24+(nB.r-.5)*5.; vec4 sA=texture(tNoise,vec2(cx*.05,sy*.36)); float jt=1.-smoothstep(.0,.045,abs(sA.g-.5)),jv=1.-smoothstep(.0,.03,abs(texture(tNoise,vec2(cx*.33+sy*.05,sy*.07)).b-.5));
+  float hard=smoothstep(.50,.60,nC.g*.45+sA.r*.55),rill=smoothstep(.42,.60,gA.r*.65+gB.r*.35);
+  vec3 ms1=mix(vec3(.105,.070,.040),vec3(.235,.178,.118),sat(rA.g*.6+gB.g*.7-.2))*(.62+.62*rA.r),hr=mix(vec3(.060,.056,.050),vec3(.205,.190,.165),sat(rA.r*.9+sA.b*.5-.25))*(1.-.62*max(jt,jv*.8));
+  vec3 cv=mix(ms1,hr,hard); cv*=mix(1.,.56,rill*(1.-.5*hard)); cv*=.72+.56*nD.r;
+  float vg=smoothstep(.50,.60,nB.g*.42+nC.b*.38+nD.g*.20+.10*rill)*(1.-smoothstep(.40,.56,sl)*.7); cv=mix(cv,mix(moss*.9,gcol,.55),vg*.85); alb=mix(alb,cv*1.45,rk);
+  float dg1=(gA2.r-gA.r)*7.+(gB2.r-gB.r)*3.5; cutN=tx*dg1*rk*(1.-.6*vg)*smoothstep(260.,60.,D); }
  alb=mix(alb,mix(soil,vec3(.115,.100,.078)*(.6+.7*nD.r),.5),bare*(1.-rk)*.8); float ms=smoothstep(.55,.72,nB.b*.0+nC.g*.6+nD.r*.4)*(.25+.5*forest)*(1.-bare); alb=mix(alb,moss*1.1,ms*.6*(1.-can));
  // 물기: 낮은 곳에 고인 물
  float ex=rainExposure(P,Ng); float lv=nC.r*.35+nB.g*.35+(1.-dA.a)*.10+nD.g*.06; float pud=smoothstep(.60,.64,lv+.34*wetl-.10*sl*8.+.05*bare)*(1.-smoothstep(.02,.07,sl))*ex*(1.-can); float film=smoothstep(.46,.60,lv+.34*wetl)*ex;
- alb*=mix(.92,.50,ex*(1.-.4*can)); alb=mix(alb,vec3(.018,.017,.012),pud*.75); float rough=mix(.92,.55,film*.7); rough=mix(rough,.05,pud); 
- vec3 tn=mix(decN(dB,1.4),vec3((nD.rg-.5)*1.6,1.),.4*smoothstep(.2,.6,gk)); vec2 nn=vec2(tn.x,-tn.y)*(1.-pud)*smoothstep(90.,12.,D)*(1.-.5*film); if(rk>.3){ vec3 rn=decN(rB,1.6); nn=mix(nn,rn.xy*.9,rk); } vec2 cn=(vec2(texture(tNoise,p*.13+.006).g,texture(tNoise,p*.13+vec2(0.,.006)).g)-nC.g)*-9.; nn+=cn*can;
+ alb*=mix(.92,.50,ex*(1.-.4*can)); alb=mix(alb,vec3(.018,.017,.012),pud*.75); float rough=mix(.92,.55,film*.7); rough=mix(rough,.05,pud); float dryk=max(rk,smoothstep(.10,.24,sl)*.7); rough=mix(rough,.92,dryk*.85); 
+ vec3 tn=mix(decN(dB,1.4),vec3((nD.rg-.5)*1.6,1.),.4*smoothstep(.2,.6,gk)); vec2 nn=vec2(tn.x,-tn.y)*(1.-pud)*smoothstep(90.,12.,D)*(1.-.5*film); if(rk>.3){ vec3 rn=decN(rB,1.6); nn=mix(nn,rn.xy*.9,rk); } nn+=cutN; vec2 cn=(vec2(texture(tNoise,p*.13+.006).g,texture(tNoise,p*.13+vec2(0.,.006)).g)-nC.g)*-9.; nn+=cn*can;
  nn+=pud*(vec2(texture(tNoise,p*.9+uTime*.05).r,texture(tNoise,p*.9-uTime*.043+.4).g)-.5)*.05;
  vec3 N=normalize(Ng+vec3(nn.x,0.,nn.y)); float nv=sat(dot(N,V))+1e-3; vec3 F0=vec3(mix(.03,.022,ex)); vec4 lp; vec3 E=giE(P,normalize(mix(Ng,N,.8)),lp)*mix(opn,1.,.25); E*=1.-.55*smoothstep(.2,.7,forest)*(1.-can)-.25*smoothstep(.4,.9,grass)*smoothstep(60.,20.,D); 
- vec3 R=reflect(-V,N); R.y=max(R.y,.03); vec3 sp=envSpec(P,Ng,R,rough)*opn; vec3 dd=vec3(0),ds=vec3(0); lampDirect(P,N,V,max(rough,.1),F0,ign(gl_FragCoord.xy),dd,ds); vec3 El=lp.x*uLCol[0]+lp.y*uLCol[1]+lp.z*uLCol[2]+lp.w*uLCol[3];
+ vec3 R=reflect(-V,N); R.y=max(R.y,.03); vec3 sp=envSpec(P,Ng,R,rough)*opn*(1.-.72*dryk); vec3 dd=vec3(0),ds=vec3(0); lampDirect(P,N,V,max(rough,.1),F0,ign(gl_FragCoord.xy),dd,ds); vec3 El=lp.x*uLCol[0]+lp.y*uLCol[1]+lp.z*uLCol[2]+lp.w*uLCol[3];
  vec3 col=((E+El)/PI+dd)*alb+sp*envBRDF(F0,rough,nv)*(1.-.7*can)+ds; col=applyFog(col,P); o0=vec4(col,1.); o1=vec4(N*.5+.5,1.-.8*pud); }` });
   }
   key(s, i, j) { return s + '|' + i + '|' + j; }
