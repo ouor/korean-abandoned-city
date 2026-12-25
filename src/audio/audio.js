@@ -99,12 +99,19 @@ export class AudioWorld {
     if (name === 'hiss') this.wire.forEach((w, i) => this._loop('hiss', w.f, 1 - i * .13));
     for (const h of this.hums) if (h.name === name) this._loop(name, h.g);
   }
-  _load() {
+  /* 녹음(public/audio, tools/sounds.py 가 구움)이 있으면 그것을 쓰고, 없거나 못 읽은 것만 합성한다 */
+  async _samples() {
+    const base = import.meta.env.BASE_URL + 'audio/', got = new Set(); let man; try { const r = await fetch(base + 'manifest.json'); if (!r.ok || !/json/.test(r.headers.get('content-type') ?? '')) return got; man = await r.json(); } catch { return got; }
+    await Promise.all(Object.entries(man).map(async ([name, files]) => { try { const v = await Promise.all(files.map(async (f) => { const r = await fetch(base + f); if (!r.ok) throw 0; const b = await this.ac.decodeAudioData(await r.arrayBuffer()); return Array.from({ length: b.numberOfChannels }, (_, i) => b.getChannelData(i)); })); if (!v.length) return; this._take(name, v); got.add(name); } catch (e) { console.warn('녹음을 읽지 못해 합성음으로 대신합니다:', name); } }));
+    return got;
+  }
+  async _load() {
+    const got = this.sampled = await this._samples(), names = [...new Set([...NAMES, ...got])].filter((n) => !got.has(n)); if (!names.length) return;
     const sr = this.ac.sampleRate;
     const local = async (names) => { for (const n of names) { this._take(n, make(n, sr)); if (this.live) await new Promise((r) => setTimeout(r, 30)); } };
     return new Promise((res) => {
-      const left = new Set(NAMES); let w; const fail = () => { w?.terminate(); const rest = [...left]; left.clear(); local(rest).then(res); };
-      try { w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = (e) => { e.preventDefault?.(); if (left.size) fail(); }; w.onmessage = (e) => { if (!left.delete(e.data.name)) return; this._take(e.data.name, e.data.v); if (!left.size) { w.terminate(); res(); } }; w.postMessage(sr); } catch { fail(); }
+      const left = new Set(names); let w; const fail = () => { w?.terminate(); const rest = [...left]; left.clear(); local(rest).then(res); };
+      try { w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = (e) => { e.preventDefault?.(); if (left.size) fail(); }; w.onmessage = (e) => { if (!left.delete(e.data.name)) return; this._take(e.data.name, e.data.v); if (!left.size) { w.terminate(); res(); } }; w.postMessage({ sr, names }); } catch { fail(); }
     });
   }
   _loop(name, to, rate = 1) { const s = this.ac.createBufferSource(), b = pick(this.buf[name]); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(this.ac.currentTime, Math.random() * b.duration); return s; }
@@ -180,7 +187,7 @@ export class AudioWorld {
   }
   /* ---------- 단발음 ---------- */
   step({ surface = 'asphalt', speed = 1.4, foot = 0 } = {}) {
-    const ac = this.ac, t = ac.currentTime, name = this.buf['step_' + surface] ? 'step_' + surface : 'step_asphalt', e = clamp(speed / 1.5, .45, 2), g = ac.createGain(), p = ac.createStereoPanner(), f = ac.createBiquadFilter();
+    const ac = this.ac, t = ac.currentTime, name = this.buf['step_' + surface] ? 'step_' + surface : surface === 'wood' ? 'step_indoor' : 'step_asphalt', e = clamp(speed / 1.5, .45, 2), g = ac.createGain(), p = ac.createStereoPanner(), f = ac.createBiquadFilter();
     if (!this.buf[name]) return;
     f.type = 'lowpass'; f.frequency.value = (5200 + 5200 * Math.min(1.3, e)) * (foot ? .86 : 1); g.gain.value = { puddle: .95, indoor: .7, paver: .62, dirt: .55 }[surface] ?? .66; g.gain.value *= (.55 + .42 * e) * (.82 + Math.random() * .3) * (foot ? .92 : 1); p.pan.value = (foot ? 1 : -1) * (.12 + Math.random() * .08);
     f.connect(g); g.connect(p); p.connect(this.steps); const s = this._shot(name, f, (foot ? 1.05 : .97) * (.93 + Math.random() * .13) * (.95 + .05 * e)); s.onended = () => p.disconnect();
