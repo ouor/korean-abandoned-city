@@ -1,0 +1,11 @@
+/* tools/fonts.py 가 만든다. 글꼴은 모두 SIL Open Font License 1.1 */
+@font-face{font-family:'Black Han Sans';font-weight:400;font-style:normal;font-display:swap;src:url(./black-han-sans-400.woff2) format('woff2')}
+@font-face{font-family:'Do Hyeon';font-weight:400;font-style:normal;font-display:swap;src:url(./do-hyeon-400.woff2) format('woff2')}
+@font-face{font-family:'Jua';font-weight:400;font-style:normal;font-display:swap;src:url(./jua-400.woff2) format('woff2')}
+@font-face{font-family:'Nanum Gothic';font-weight:400;font-style:normal;font-display:swap;src:url(./nanum-gothic-400.woff2) format('woff2')}
+@font-face{font-family:'Nanum Gothic';font-weight:800;font-style:normal;font-display:swap;src:url(./nanum-gothic-800.woff2) format('woff2')}
+@font-face{font-family:'Nanum Myeongjo';font-weight:400;font-style:normal;font-display:swap;src:url(./nanum-myeongjo-400.woff2) format('woff2')}
+@font-face{font-family:'Nanum Myeongjo';font-weight:800;font-style:normal;font-display:swap;src:url(./nanum-myeongjo-800.woff2) format('woff2')}
+@font-face{font-family:'East Sea Dokdo';font-weight:400;font-style:normal;font-display:swap;src:url(./east-sea-dokdo-400.woff2) format('woff2')}
+@font-face{font-family:'Gugi';font-weight:400;font-style:normal;font-display:swap;src:url(./gugi-400.woff2) format('woff2')}
+@font-face{font-family:'Nanum Pen Script';font-weight:400;font-style:normal;font-display:swap;src:url(./nanum-pen-script-400.woff2) format('woff2')}

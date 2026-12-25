@@ -16,6 +16,7 @@
 
 - 읍내 밖 지역 모듈은 별도 스레드(`src/stream/worker.js`)에서 만들어진다. `renderer`, `scene`, 재질 객체, 매 프레임 갱신(`updates`)이 필요한 일은 모듈에서 직접 하지 말고 `src/world/mounts.js`에 함수로 두고 `ctx.mount('이름', 자료)`로 부른다. 자료는 숫자, 문자열, 배열, 캔버스만 넘긴다.
 - 쓰는 재질은 그 모듈이 직접 등록한다. 다른 모듈이 먼저 등록했을 것으로 기대하면 별도 스레드에서 실패한다. 바꾼 뒤 `python tools/stream_check.py`로 확인한다.
+- 글꼴 파일에는 코드에 나오는 글자만 들어 있다. 간판 문구에 새 글자를 쓰면 `python tools/fonts.py`를 돌린다. 빠뜨리면 빌드가 멈추고 알려 준다.
 
 ## 확인 방법 (개발 서버는 이미 5199에서 실행 중, 새로 띄우지 말 것)
 `timeout 28 python tools/shot.py --only ground,<자기모듈> --out shots/<자기모듈> "이름:x,y,z,yaw,pitch[,fov]" ...`

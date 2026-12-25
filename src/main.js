@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeWarmup } from './core/warmup.js';
-import '@fontsource/black-han-sans'; import '@fontsource/do-hyeon'; import '@fontsource/jua'; import '@fontsource/nanum-gothic/400.css'; import '@fontsource/nanum-gothic/800.css'; import '@fontsource/nanum-myeongjo'; import '@fontsource/nanum-myeongjo/800.css'; import '@fontsource/east-sea-dokdo'; import '@fontsource/gugi'; import '@fontsource/nanum-pen-script';
+import './fonts/fonts.css';
 import * as layout from './core/layout.js';
 import { Builder } from './core/builder.js';
 import { makeTextures } from './core/textures.js';
@@ -79,6 +79,6 @@ async function boot() {
   if (shot) { $('#start').style.display = 'none'; window.__ready = true; } else requestAnimationFrame(loop);
 }
 async function gather0(ctx, names) { const { gather } = await import('./core/gather.js'); await gather(names, ctx, (p) => progress(.12 + p * .4)); }
-/* 캔버스에 쓰기 전에 한글 글꼴 조각을 불러온다: await ctx.loadFonts(전체문자열) */
+/* 캔버스에 쓰기 전에 한글 글꼴을 불러온다. 글자를 새로 쓰면 python tools/fonts.py 를 돌린다: await ctx.loadFonts(전체문자열) */
 async function loadFonts(text, fams = ['Black Han Sans', 'Do Hyeon', 'Jua', 'Nanum Gothic', '800 Nanum Gothic', 'Nanum Myeongjo', '800 Nanum Myeongjo', 'East Sea Dokdo', 'Gugi', 'Nanum Pen Script']) { await Promise.all(fams.map(f => { const w = f.startsWith('800 ') ? '800 ' : ''; return document.fonts.load(`${w}32px "${f.replace('800 ', '')}"`, text).catch(() => 0); })); }
 boot().catch(e => { console.error(e); $('#msg').textContent = '이 브라우저에서 장면을 시작하지 못했습니다. WebGL2를 지원하는 최신 브라우저로 열어 주세요.'; window.__ready = true; window.__fail = String(e); });

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
-/* 글꼴은 woff2 만 싣는다. 구형 woff 908개는 지금 브라우저가 쓰지 않는다 */
-const woff2 = { name: 'woff2-only', enforce: 'pre', transform: (c, id) => id.includes('@fontsource') && /\.css/.test(id) ? c.replace(/,\s*url\([^)]+\.woff\)\s*format\('woff'\)/g, '') : null };
-export default defineConfig({ plugins: [woff2], base: './', server: { port: 5199, strictPort: true, hmr: false }, worker: { format: 'es' }, build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: 0 } });
+import { readFileSync } from 'node:fs'; import { defineConfig } from 'vite';
+/* 글꼴에는 쓰인 글자만 들어 있다(tools/fonts.py). 빌드 결과에 없는 글자가 있으면 멈춘다 */
+const glyphs = { name: 'glyphs', apply: 'build', generateBundle(o, out) { const have = new Set(readFileSync('src/fonts/chars.txt', 'utf8')), miss = new Set(); for (const f of Object.values(out)) { const t = f.type === 'chunk' ? f.code : /\.(html|js)$/.test(f.fileName) ? String(f.source) : ''; for (const c of t) if (c > '~' && /[\p{L}\p{N}\p{S}\p{P}]/u.test(c) && !have.has(c)) miss.add(c); } if (miss.size) this.error('글꼴에 없는 글자: ' + [...miss].slice(0, 40).join('') + '  python tools/fonts.py 를 돌리세요'); } };
+export default defineConfig({ plugins: [glyphs], base: './', server: { port: 5199, strictPort: true, hmr: false }, worker: { format: 'es' }, build: { target: 'es2022', chunkSizeWarningLimit: 4000, assetsInlineLimit: 0 } });
