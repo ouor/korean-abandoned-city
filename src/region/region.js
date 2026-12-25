@@ -18,6 +18,12 @@ export const SPOTS = [
   { id: 'lookout', name: '팔각정 전망대', desc: '분지 전체가 내려다보이는 능선 끝', x: 203.4, z: -514.2, yaw: 168, y: 92.3 },
 ];
 const lerp = (a, b, t) => a + (b - a) * t;
+/* 만나는 길의 순위. 숫자가 작은 길이 노면을 맡고 큰 길이 높이를 맞춘다 */
+const PRI = { exp: 0, old2: 1, local: 2, farm: 4, levee: 5, ramp: 3, dirt: 7 };
+export const rank = (e) => (PRI[e.kind] ?? 9) + (e.name === 'farm' ? 1.5 + e.f * .001 : (e.name.length * 7 + e.name.charCodeAt(e.name.length - 1)) * .0005);
+/* 길 me(높이 y) 위의 점에서 다른 길과의 관계. jn 다른 길 안쪽 깊이(밖이면 음수), hi·q 는 위 순위 길 */
+export const meet = (L, y, me) => { let jn = -30, hi = -30, q = null; for (const r of L) { if (r.kind === 'rail' || r.kind === 'trail' || (r.name === me.name && r.f === me.f) || Math.abs(r.y - y) > .9) continue; const v = r.over > 0 ? Math.min(-r.over, r.hw - Math.abs(r.side)) : r.hw - Math.abs(r.side); if (v > jn) jn = v; if (rank(r) < rank(me) && v > hi) { hi = v; q = r; } } return { jn, hi, q }; };
+export const snapW = (hi) => { const w = Math.min(1, Math.max(0, (hi + 4) / 4)); return w * w * (3 - 2 * w); };
 export async function loadRegion() {
   const base = import.meta.env.BASE_URL + 'region/'; const img = async (n) => { const b = await (await fetch(base + n)).blob(); return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
   const [D, hb, c1, c2] = await Promise.all([fetch(base + 'region.json').then(r => r.json()), fetch(base + 'height.bin').then(r => r.arrayBuffer()), img('cover.png'), img('cover2.png')]);
@@ -30,21 +36,33 @@ export class Region {
   constructor(D, H, tex, C1, C2) { this.D = D; this.H = H; this.tex = tex; this.C1 = C1; this.C2 = C2; this.N = D.res; this.water = D.water; this.roads = D.roads; this.plots = D.plots; this.farm = D.farm; this.pads = D.pads; this.dam = D.dam; this.stream = D.stream; this.river = D.river; this.decks = []; this.hash = new Map(); this._index(); }
   /* 지형 높이(도로·다리 제외). 읍내 바탕판 안에서는 -0.6 이므로 ground()를 쓸 것 */
   height(x, z) { const N = this.N, fx = Math.min(N - 1.001, Math.max(0, (x - this.D.origin) / this.D.cell)), fz = Math.min(N - 1.001, Math.max(0, (z - this.D.origin) / this.D.cell)), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, H = this.H, q = j * N + i; return lerp(lerp(H[q], H[q + 1], a), lerp(H[q + N], H[q + N + 1], a), b); }
+  /* 바닥판·포장이 덮은 자리의 풀을 지운다. 배치가 끝난 뒤, 메시로 바꾸기 전에 한 번 부른다. 판을 새로 놓아도 따로 할 일이 없다 */
+  clearUnder(builders) {
+    const N = this.N, S = this.D.cell, O = this.D.origin, t = this.tex.c1; let c = t.image; if (!c.getContext) { c = new OffscreenCanvas(N, N); c.getContext('2d', { willReadFrequently: true }).drawImage(t.image, 0, 0); } const g = c.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, N, N), C = im.data, M = .85;
+    for (const B of builders) for (const b of B.buckets.values()) { if (/cable|glass|weed|veg|leaf|decal|puddle|water/.test(b.key)) continue; const P = b.pos.a, I = b.idx.a, Q = b.nrm.a; for (let i = 0; i < b.idx.n; i += 3) { const a = I[i], e = I[i + 1], f = I[i + 2]; if (Q[a * 4 + 1] < 106 || Q[e * 4 + 1] < 106) continue; const x0 = P[a * 3], y0 = P[a * 3 + 1], z0 = P[a * 3 + 2], x1 = P[e * 3], z1 = P[e * 3 + 2], x2 = P[f * 3], z2 = P[f * 3 + 2], ar = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0); if (Math.abs(ar) < .5) continue;
+      if (inTown(x0, z0, -4) || y0 - this.height(x0, z0) > 3) continue; const sg = Math.sign(ar), E = [[x0, z0, x1, z1], [x1, z1, x2, z2], [x2, z2, x0, z0]].map(([p, q, r, s]) => { const l = Math.hypot(r - p, s - q) || 1; return [p, q, (r - p) / l * sg, (s - q) / l * sg]; }), y1 = P[e * 3 + 1], y2 = P[f * 3 + 1];
+      for (let j = Math.ceil((Math.min(z0, z1, z2) - M - O) / S); j <= (Math.max(z0, z1, z2) + M - O) / S; j++) for (let k = Math.ceil((Math.min(x0, x1, x2) - M - O) / S); k <= (Math.max(x0, x1, x2) + M - O) / S; k++) { const x = k * S + O, z = j * S + O; let ok = true; for (const [p, q, u, v] of E) if (u * (z - q) - v * (x - p) < -M) { ok = false; break; } if (!ok || k < 0 || j < 0 || k >= N || j >= N) continue; const w1 = ((x - x0) * (z2 - z0) - (x2 - x0) * (z - z0)) / ar, w2 = ((x1 - x0) * (z - z0) - (x - x0) * (z1 - z0)) / ar, h = y0 + (y1 - y0) * w1 + (y2 - y0) * w2 - this.H[j * N + k]; if (h > -.05 && h < .6) C[(j * N + k) * 4] = 0; } } }
+    g.putImageData(im, 0, 0); t.image = c; t.needsUpdate = true; this.C1 = C;
+  }
   normal(x, z, e = 2) { const n = new THREE.Vector3(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)); return n.normalize(); }
   /* 피복: grass 풀 밀도, forest 숲 밀도, wet 습지, kind(.15 잡풀 .4 억새 .65 갈대 .9 마른풀), open 하늘 열림, bare 맨땅 — 모두 0..1 */
   cover(x, z) { const N = this.N, i = Math.min(N - 1, Math.max(0, Math.round((x - this.D.origin) / this.D.cell))), j = Math.min(N - 1, Math.max(0, Math.round((z - this.D.origin) / this.D.cell))), q = (j * N + i) * 4, a = this.C1, b = this.C2; return { grass: a[q] / 255, forest: a[q + 1] / 255, wet: a[q + 2] / 255, kind: b[q] / 255, open: b[q + 1] / 255, bare: b[q + 2] / 255 }; }
-  _index() { const add = (e, a, b, hw) => { const c = 16; for (let i = Math.floor((Math.min(a[0], b[0]) - hw) / c); i <= Math.floor((Math.max(a[0], b[0]) + hw) / c); i++) for (let j = Math.floor((Math.min(a[1], b[1]) - hw) / c); j <= Math.floor((Math.max(a[1], b[1]) + hw) / c); j++) { const k = i * 4096 + j; let L = this.hash.get(k); if (!L) this.hash.set(k, L = []); L.push({ e, a, b, hw }); } };
-    for (const [name, r] of Object.entries(this.roads)) { let s = 0; r.s = r.p.map((p, i) => i ? (s += Math.hypot(p[0] - r.p[i - 1][0], p[1] - r.p[i - 1][1])) : 0); r.len = s; for (let i = 1; i < r.p.length; i++) add({ name, kind: r.kind, i }, r.p[i - 1], r.p[i], r.hw); }
-    for (const f of this.farm) add({ name: 'farm', kind: f.kind }, [...f.a, f.y], [...f.b, f.y], 1.5); }
-  /* 점 주변의 도로면들: [{name,kind,y,side(중심선에서의 부호 거리),hw}] */
-  roadsAt(x, z, pad = 0) { const L = this.hash.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)), out = []; if (!L) return out; for (const q of L) { const ex = q.b[0] - q.a[0], ez = q.b[1] - q.a[1], l2 = ex * ex + ez * ez || 1, t = Math.min(1, Math.max(0, ((x - q.a[0]) * ex + (z - q.a[1]) * ez) / l2)), dx = x - q.a[0] - t * ex, dz = z - q.a[1] - t * ez, d = Math.hypot(dx, dz); if (d < q.hw + pad) out.push({ ...q.e, y: lerp(q.a[2], q.b[2], t), side: Math.sign(ex * dz - ez * dx) * d, hw: q.hw }); } return out; }
+  _index() { const add = (e, a, b, hw) => { const c = 16; hw += 7; for (let i = Math.floor((Math.min(a[0], b[0]) - hw) / c); i <= Math.floor((Math.max(a[0], b[0]) + hw) / c); i++) for (let j = Math.floor((Math.min(a[1], b[1]) - hw) / c); j <= Math.floor((Math.max(a[1], b[1]) + hw) / c); j++) { const k = i * 4096 + j; let L = this.hash.get(k); if (!L) this.hash.set(k, L = []); L.push({ e, a, b, hw: hw - 7 }); } };
+    for (const [name, r] of Object.entries(this.roads)) { let s = 0; r.s = r.p.map((p, i) => i ? (s += Math.hypot(p[0] - r.p[i - 1][0], p[1] - r.p[i - 1][1])) : 0); r.len = s; for (let i = 1; i < r.p.length; i++) add({ name, kind: r.kind, i, end: (i === 1) + 2 * (i === r.p.length - 1) }, r.p[i - 1], r.p[i], r.hw); }
+    this.farm.forEach((f, n) => { const P = f.p ?? [[...f.a, f.y], [...f.b, f.y]]; for (let i = 1; i < P.length; i++) add({ name: 'farm', kind: f.kind, f: n, end: (i === 1) + 2 * (i === P.length - 1) }, P[i - 1], P[i], 1.5); }); }
+  /* 점 주변의 도로면들: [{name,kind,y,side(중심선에서의 부호 거리),hw,over(길 끝을 지나친 거리)}] */
+  roadsAt(x, z, pad = 0) { const L = this.hash.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)), out = []; if (!L) return out; for (const q of L) { const ex = q.b[0] - q.a[0], ez = q.b[1] - q.a[1], l2 = ex * ex + ez * ez || 1, T = ((x - q.a[0]) * ex + (z - q.a[1]) * ez) / l2, t = Math.min(1, Math.max(0, T)), dx = x - q.a[0] - t * ex, dz = z - q.a[1] - t * ez, d = Math.hypot(dx, dz); if (d < q.hw + pad) out.push({ ...q.e, over: T < 0 && q.e.end & 1 ? -T * Math.sqrt(l2) : T > 1 && q.e.end & 2 ? (T - 1) * Math.sqrt(l2) : 0, y: lerp(q.a[2], q.b[2], t), side: Math.sign(ex * dz - ez * dx) * d, hw: q.hw }); } return out; }
+  /* 발밑의 도로면. 만나는 자리에서는 그려지는 면(roads.js)과 같게 높이를 맞춘다 */
+  roadsOn(x, z) { const L = this.roadsAt(x, z, 7), on = L.filter(r => Math.abs(r.side) < r.hw); if (L.length < 2) return on; if (!on.length) for (const r of L) { // 둥글린 모퉁이
+      const m = meet(L, r.y, r), d = Math.abs(r.side) - r.hw; if (m.q && !r.over && d < 5 && m.hi > -5 && Math.hypot(5 - d, 5 + m.hi) > 5) return [{ ...r, y: r.y + (m.q.y - r.y) * snapW(m.hi) }]; }
+    return on.map(r => { const m = meet(L, r.y, r); return m.q ? { ...r, y: r.y + (m.q.y - r.y) * snapW(m.hi) } : r; }); }
   /* 도로 위 거리 s(m)의 위치·방향. {x,z,y,ry(진행방향 -z 기준 회전),tx,tz} */
   along(name, s) { const r = this.roads[name], S = r.s; let i = 1; while (i < S.length - 1 && S[i] < s) i++; const a = r.p[i - 1], b = r.p[i], t = Math.min(1, Math.max(0, (s - S[i - 1]) / (S[i] - S[i - 1] || 1))), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L; return { x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), y: lerp(a[2], b[2], t), tx, tz, nx: -tz, nz: tx, ry: Math.atan2(-tx, -tz) }; }
   /* 걸을 수 있는 판 추가: 중심 x,z 크기 w(로컬x) d(로컬z) 회전 ry, 높이 y 또는 y(localX,localZ) */
   deck(o) { this.decks.push({ c: Math.cos(o.ry || 0), s: Math.sin(o.ry || 0), ...o }); }
   /* 발밑 높이. y = 현재 발 높이(다리 위/아래 구분). y 생략 시 가장 높은 면 */
   ground(x, z, y = 1e9) {
-    let best = inTown(x, z) ? townHeight(x, z) : this.height(x, z), kind = null; const top = y + .75; if (!inTown(x, z)) for (const r of this.roadsAt(x, z)) if (r.kind !== 'rail' && r.y < top && r.y > best - .02 - (y > 1e8 ? 0 : .4)) { if (r.y > best || !kind) { best = Math.max(best, r.y); kind = r.kind; } }
+    let best = inTown(x, z) ? townHeight(x, z) : this.height(x, z), kind = null; const top = y + .75; if (!inTown(x, z)) for (const r of this.roadsOn(x, z)) if (r.kind !== 'rail' && r.y < top && r.y > best - .02 - (y > 1e8 ? 0 : .4)) { if (r.y > best || !kind) { best = Math.max(best, r.y); kind = r.kind; } }
     for (const d of this.decks) { const dx = x - d.x, dz = z - d.z, lx = dx * d.c - dz * d.s, lz = dx * d.s + dz * d.c; if (Math.abs(lx) > d.w / 2 || Math.abs(lz) > d.d / 2) continue; const h = typeof d.y === 'function' ? d.y(lx, lz) : d.y; if (h < top && h > best) { best = h; kind = d.kind || 'deck'; } } this.lastKind = kind; return best;
   }
   waterAt(x, z) { const h = this.height(x, z); if (h < this.water.river && Math.abs(z) > 150) return this.water.river; if (x > -880 && x < -590 && z > -800 && z < -360 && h < this.water.lake) return this.water.lake; return null; }

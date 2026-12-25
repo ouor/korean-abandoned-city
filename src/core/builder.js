@@ -85,6 +85,7 @@ export class Builder {
       for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), x = u.x * c + v.x * s, y = u.y * c + v.y * s, z = u.z * c + v.z * s; P.push(V[i].x + x * r, V[i].y + y * r, V[i].z + z * r); N.push(x, y, z); U.push(j / seg * 6.28 * r, len); }
     }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const k = i * (seg + 1) + j, l = k + seg + 1; I.push(k, k + 1, l + 1, k, l + 1, l); }
+    if (o.caps) for (const [e, s] of [[0, -1], [n - 1, 1]]) { const k = P.length / 3, q = V[e]; t.copy(V[e ? n - 1 : 1]).sub(V[e ? n - 2 : 0]).normalize().multiplyScalar(s); P.push(q.x, q.y, q.z); N.push(t.x, t.y, t.z); U.push(0, 0); for (let j = 0; j <= seg; j++) { const m = (e * (seg + 1) + j) * 3; P.push(P[m], P[m + 1], P[m + 2]); N.push(t.x, t.y, t.z); U.push(Math.cos(j / seg * 6.283) * r, Math.sin(j / seg * 6.283) * r); if (j < seg) s > 0 ? I.push(k, k + 1 + j, k + 2 + j) : I.push(k, k + 2 + j, k + 1 + j); } }
     this.raw(mat, P, N, U, I, o);
   }
   /* 처진 전선. sag=가운데 처짐(m). o.drip=true 이면 물방울 */

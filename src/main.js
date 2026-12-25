@@ -33,6 +33,7 @@ async function boot() {
   const ctx = { THREE, Builder, builders: [], mats, layout, scene, camera, renderer, G, rng: layout.rng, updates: [], colliders: [], drips: [], emitters: [], cullers: [], loadFonts }; ctx.region = await regionP;
   ctx.puddleAt = makePuddle(renderer, mats); await gather0(ctx);
   const rooms = layout.LOTS.filter(l => l.tag?.startsWith('open')); ctx.indoor = (p) => rooms.some(l => { const q = l.face === '+x' ? [l.x - p.x, l.z - p.z] : [p.x - l.x, p.z - l.z]; return q[0] > .15 && q[0] < l.d && q[1] > 0 && q[1] < l.w; });
+  { const t = performance.now(); ctx.region.clearUnder(ctx.builders); if (Q.has('shot')) console.log('[t] clearUnder', (performance.now() - t | 0) + 'ms'); }
   const meshes = []; for (const b of ctx.builders) { meshes.push(...b.build(mats, scene)); ctx.colliders.push(...b.colliders); ctx.drips.push(...b.drips); ctx.emitters.push(...b.emitters); }
   if (audit && Q.get('audit') !== 'full') { // 품질 검사: 형상만 필요하므로 조명·셰이더 준비를 건너뛴다
     G.tRainOcc.value ??= tex.noise; const world = ctx.world = new World(ctx, meshes); for (const f of ctx.cullers) f(camera.position, 3000); audit.mark(mats); window.__app = { audit, Builder, scene, ctx, world, region: ctx.region }; window.__ready = true; return;

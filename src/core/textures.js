@@ -49,7 +49,7 @@ export const SETS = {
   fabric: { size: 1.0, bump: .0014, body: `
     vec2 w=abs(fract(u*140.)-.5); float wv=max(w.x,w.y); float n=fbm(u,5.,6),fo=fbm(u+.3,3.,4); a=vec3(.80)*(.75+.3*n)*(.85+.3*wv); h=wv*.3+fo*4.; r=.86; m=n;` },
   dirt: { size: 2.0, bump: .014, body: `
-    float n=fbm(u,6.,7),f=fbm(u+.4,60.,4); vec3 v=vor(u,46.); float st=step(.78,v.z)*smoothstep(.5,.2,v.x); a=mix(vec3(.050,.037,.024),vec3(.125,.098,.066),n)*(.65+.7*f); a=mix(a,vec3(.20,.19,.17)*(.6+.5*f),st); h=n+f*.4+st*.7; r=.94; m=st;` },
+    float n=fbm(u,6.,7),f=fbm(u+.4,60.,4); float q=fbm(u+.6,90.,3),pt=smoothstep(.46,.66,fbm(u+.8,4.,5)); vec3 v=vor(u+.004*vec2(f,q),52.),w=vor(u+.17+.003*vec2(q,f),118.); /* 돌: 크기와 빛깔이 제각각이고 몰린 데만 많다. 모서리는 이웃 돌과의 경계라 각이 진다 */ float s1=step(1.-.13*pt-.015,v.z)*smoothstep(.10,.24,(v.y-v.x)*(.6+.8*q)),s2=step(1.-.30*pt-.03,w.z)*smoothstep(.10,.26,w.y-w.x),st=max(s1,s2*.8); float tn=fract(max(v.z,w.z)*91.7); a=mix(vec3(.050,.037,.024),vec3(.125,.098,.066),n)*(.65+.7*f); a=mix(a,mix(vec3(.052,.043,.033),vec3(.118,.106,.088),tn)*(.55+.8*q),st*.85); h=n+f*.4+s1*.7+s2*.35; r=.94; m=st;` },
   moss: { size: 1.0, bump: .012, body: `
     float n=fbm(u,8.,6),f=fbm(u+.4,120.,3); vec3 v=vor(u,60.); a=mix(vec3(.022,.034,.008),vec3(.085,.115,.028),n*(1.-v.x))*(.6+.8*f); a=mix(a,vec3(.10,.085,.035),smoothstep(.6,.75,fbm(u+.7,5.,5))); h=(1.-v.x)*.7+n; r=.97; m=n;` },
   floor: { size: 1.2, bump: .0022, body: `

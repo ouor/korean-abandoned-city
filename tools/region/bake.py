@@ -109,8 +109,31 @@ for k,(kind,hw,pts) in ROADS.items():
     if pts is None: q=offset_line(riv,-64.6 if k=='levee_n' else 64.6); q=q[(q[:,0]>-800)&(q[:,0]<940)]; q=spline(q[::4],3); q=np.column_stack([q,np.full(len(q),2.62)])
     else: q=spline(pts,3)
     RS[k]=dict(kind=kind,hw=hw,p=q)
+# 연결로 끝을 본선 안으로 이어 붙인다(끝난 자리에서 뚝 끊기지 않게)
+_e=RS['exp']['p']; ez=lambda x:float(np.interp(x,_e[:,0],_e[:,1]))
+for k,x in(('r_wb_on',-380.9),('r_wb_off',-379.6)): ROADS[k][2].insert(0,(x,681,.7))   # 갈라지는 자리가 비지 않게 본길 안에서 시작한다
+for k,d in(('r_wb_on',-1),('r_wb_off',1),('r_eb_on',1),('r_eb_off',-1)):
+    kind,hw,pts=ROADS[k]; x0=pts[-1][0]; s_=1 if pts[-1][1]>ez(x0) else -1; RS[k]['p']=spline(pts+[(x0+d*35,ez(x0+d*35)+s_*11.2,EXP_Y),(x0+d*75,ez(x0+d*75)+s_*7.0,EXP_Y)],3)
+# 만나는 길의 높이를 맞춘다: 아래 순위의 길이 위 순위의 노면으로 서서히 이어진다
+PRI=['exp','main_s','main_n','cross_w','cross_e','ic','village','levee_n','levee_s','r_wb_on','r_wb_off','r_eb_on','r_eb_off']
+def pdist(P,x,z):
+    a=P[:-1];b=P[1:];e=b[:,:2]-a[:,:2];t=np.clip(((x-a[:,0])*e[:,0]+(z-a[:,1])*e[:,1])/((e**2).sum(1)+1e-9),0,1);d=np.hypot(x-a[:,0]-t*e[:,0],z-a[:,1]-t*e[:,1]);i=int(d.argmin());return float(d[i]),float(a[i,2]+(b[i,2]-a[i,2])*t[i])
+sm01=lambda t:(lambda q:q*q*(3-2*q))(min(1.,max(0.,t)))
+def meet(x,z,y,names,lim,grade=.07,fade=0):  # fade: 높이 차가 lim 에 가까우면 서서히 놓아준다(나란히 오르는 연결로가 갑자기 튀지 않게)
+    best=None
+    for h in names:
+        d,yh=pdist(RS[h]['p'],x,z); d-=RS[h]['hw']
+        if abs(yh-y)<lim and d<45 and (best is None or d<best[0]): best=(d,yh)
+    return y if best is None else y+(best[1]-y)*(1-sm01((best[0]-.5)/max(9.,abs(best[1]-y)/grade*1.5)))*(sm01((lim-abs(best[1]-y))/fade) if fade else 1)
+JN=[]
+for i,k in enumerate(PRI[1:],1):
+    q=RS[k]['p']
+    for n in range(len(q)): q[n,2]=meet(q[n,0],q[n,1],q[n,2],PRI[:i],2.0,fade=1.3)
+    for h in PRI[:i]:
+        if min((abs(a[1]-c[2])+max(0,a[0]-RS[h]['hw'])*9) for c in q for a in[pdist(RS[h]['p'],c[0],c[1])])<.3: JN.append((k,h))
+print('만나는 길',JN)
 order=['levee_n','levee_s','main_s','main_n','cross_w','cross_e','village','ic','trail','rail','exp','r_wb_on','r_wb_off','r_eb_on','r_eb_off']
-roadD=torch.full((N,N),1e9,device=dev); railD=roadD.clone(); trailD=roadD.clone()
+roadD=torch.full((N,N),1e9,device=dev); railD=roadD.clone(); trailD=roadD.clone(); levD=roadD.clone(); cornM=torch.zeros_like(H,dtype=torch.bool)
 for k in order:
     r=RS[k]; q=r['p']; D,_,Y,_=near(q); keep=torch.ones_like(D,dtype=torch.bool)
     for b,(a,c) in BRIDGES:
@@ -118,11 +141,16 @@ for k in order:
     if k in UNDER: a,c=UNDER[k]; keep&=~((Z>a-6)&(Z<c+6)); 
     if k=='rail': keep&=~(Z<-354)               # 터널 위는 산을 그대로 둔다
     if k=='exp': keep&=~((X>1210)&(X<1470))     # 하천 고가교
-    hw=r['hw']; e=(D-hw-(.9 if r['kind']!='trail' else .3)).clamp(min=0); cut,fil=(1/1.0,1/1.6) if r['kind']!='trail' else (1.2,1.1); g=torch.minimum(torch.maximum(H,Y-.10-e*fil),Y-.10+e*cut); g=torch.where(D<hw+.2,Y-.40 if r['kind'] not in('trail',) else Y-.05,g); 
+    hw=r['hw']; e=(D-hw-(.9 if r['kind']!='trail' else .3)).clamp(min=0); cut,fil=(1/1.0,1/1.6) if r['kind']!='trail' else (1.2,1.1); g=torch.minimum(torch.maximum(H,Y-.10-e*fil),Y-.10+(e if r['kind'] in('trail','rail') else (e-.6*(1-(e/8).clamp(max=1))).clamp(min=0))*cut); g=torch.where(D<(hw+.2 if r['kind']=='rail' else hw-1.2),Y-.40 if r['kind'] not in('trail',) else torch.where(D<hw+.2,Y-.05,g),torch.where(D<hw+.2,Y-.13 if r['kind']!='trail' else Y-.05,g)); 
     lim={'trail':10,'exp':90,'main_n':50,'cross_w':50,'main_s':60}.get(k,26); H=torch.where(keep&(D<lim),g,H)
     if r['kind']=='rail': railD=torch.minimum(railD,torch.where(keep,D-hw,1e9))
     elif r['kind']=='trail': trailD=torch.minimum(trailD,D)
-    elif r['kind']!='levee': roadD=torch.minimum(roadD,torch.where(keep,D-hw,1e9))
+    elif r['kind']=='levee': levD=torch.minimum(levD,D-hw)
+    else: roadD=torch.minimum(roadD,torch.where(keep,D-hw,1e9))
+# 모퉁이: 두 길 사이를 둥글게 메운다. 반지름은 roads.js 와 같다
+JR=5.
+for k,h in JN:
+    D1,_,Y1,_=near(RS[k]['p']); D2,_,Y2,_=near(RS[h]['p']); d1=D1-RS[k]['hw'];d2=D2-RS[h]['hw']; u=JR-((JR-d1).clamp(min=0)**2+(JR-d2).clamp(min=0)**2).sqrt(); cornM|=(u<.3)&(torch.minimum(d1,d2)<JR)&(torch.maximum(d1,d2)<JR)&((Y1-Y2).abs()<.7); m=(torch.minimum(d1,d2)>0)&(u<4)&(torch.maximum(d1,d2)<9)&((Y1-Y2).abs()<.7); Y=(Y1*d2+Y2*d1)/(d1+d2+1e-6); e=(u-.9).clamp(min=0); H=torch.where(m,torch.minimum(torch.maximum(H,Y-.10-e/1.6),Y-.10+e),H)
 D,_,_,_=near(RS['rail']['p']); H=torch.where((Z<=-353)&(Z>-440)&(D<46),torch.minimum(H,13.5+(-353-Z).clamp(min=0)*.95+(D-7).clamp(min=0)*.8),H)   # 터널 갱구 위 비탈
 # 고속도로 아래 통로: 도로면을 지형에서 비운다(암거 벽은 구조물로)
 for k in UNDER:
@@ -156,7 +184,22 @@ for p in plots:
     m=(X>p['x0'])&(X<p['x1'])&(Z>p['z0'])&(Z<p['z1']); H=torch.where(m,torch.full_like(H,p['y']),H); plotT=torch.where(m,torch.full_like(H,T_ID[p['type']]),plotT)
 blockM=torch.zeros_like(H,dtype=torch.bool); farmD=torch.full((N,N),1e9,device=dev); FR=[]
 for x0,z0,x1,z1,kd in farm:
-    y=round(-1.35-.0006*(x0+x1)/2+((z0+z1)/2-560)*.0004+.62,2); L=math.hypot(x1-x0,z1-z0); dx,dz=(x1-x0)/L,(z1-z0)/L; t=((X-x0)*dx+(Z-z0)*dz).clamp(0,L); D=((X-x0-t*dx)**2+(Z-z0-t*dz)**2).sqrt(); m=(D<2.6)&(plotT==0)&(roadD>1.0)&(railD>1.0)&(dR>74); H=torch.where(m,y-.10-(D-1.5).clamp(min=0)*.35,H); farmD=torch.where(m,torch.minimum(farmD,D),farmD); FR.append(dict(kind=kd,a=[x0,z0],b=[x1,z1],y=y))
+    y=round(-1.35-.0006*(x0+x1)/2+((z0+z1)/2-560)*.0004+.62,2); L=math.hypot(x1-x0,z1-z0); dx,dz=(x1-x0)/L,(z1-z0)/L; t=((X-x0)*dx+(Z-z0)*dz).clamp(0,L); D=((X-x0-t*dx)**2+(Z-z0-t*dz)**2).sqrt(); m=(D<2.6)&(plotT==0)&(roadD>1.0)&(railD>1.0)&(dR>74); H=torch.where(m,y-.10-(D-1.5).clamp(min=0)*.35,H); farmD=torch.where(m,torch.minimum(farmD,D),farmD); f=dict(kind=kd,a=[x0,z0],b=[x1,z1],y=y); n=max(2,int(L/3)+1); q=np.array([[x0+dx*s,z0+dz*s,y] for s in np.linspace(0,L,n)]); FR.append(f)
+    # 실제로 닿는 자리만 기준으로 삼아, 거기서부터 멀어지며 제 높이로 돌아온다
+    st_=L/(n-1); dv=np.zeros(n)
+    for i in range(n):
+        for h in PRI[1:]:
+            d,yh=pdist(RS[h]['p'],q[i,0],q[i,1]); dy=yh-y
+            if d-RS[h]['hw']>1.6 or abs(dy)>1.7: continue
+            for j in range(n):
+                w=dy*(1-sm01((abs(i-j)*st_-.5)/max(9.,abs(dy)/.09*1.5)))
+                if abs(w)>abs(dv[j]): dv[j]=w
+    q[:,2]+=dv
+    if np.abs(q[:,2]-y).max()>.015:
+        f['p']=[[round(float(v),2) for v in c] for c in q]; ch=np.abs(q[:,2]-y)>.01; ch=ch|np.roll(ch,1)|np.roll(ch,-1); ix=np.flatnonzero(ch)
+        for g_ in np.split(ix,np.flatnonzero(np.diff(ix)>1)+1):
+            if len(g_)<2: continue
+            D,_,Y,_=near(q[g_]); m=(D<6)&(plotT==0)&(roadD>.9)&(railD>1.0)&(dR>74); H=torch.where(m,torch.maximum(torch.where(D<1.6,-99.,H),Y-.10-(D-1.5).clamp(min=0)*.6),H)
 # ───────── 토지피복 ─────────
 sm=F.avg_pool2d(H[None,None],5,1,2)[0,0]; gx=(torch.roll(sm,-1,1)-torch.roll(sm,1,1))/4;gz=(torch.roll(sm,-1,0)-torch.roll(sm,1,0))/4; slope=(gx*gx+gz*gz).sqrt(); lap=(F.avg_pool2d(H[None,None],31,1,15,count_include_pad=False)[0,0]-H)
 nf=noise(90,61,4); hill=ss(.10,.24,F.avg_pool2d(slope[None,None],15,1,7,count_include_pad=False)[0,0]+.10*ss(8,30,H)); forest=hill*ss(-.35,.15,nf+.35)*ss(1.5,8,roadD)*ss(1.0,2.6,trailD)*ss(2,7,railD); inlk=(lkn<8); forest=forest*(1-ss(.85,1.15,slope))*(~((dD<62)&inA))*(dR>78)*(H>W_LAKE+.3 if False else torch.ones_like(H))
@@ -165,7 +208,7 @@ look=((X-196)**2+(Z+510)**2).sqrt(); forest=forest*ss(16,34,look+ (Z+540).clamp(
 grass=torch.full((N,N),.34,device=dev)+.25*noise(40,71,3); kind=torch.full((N,N),.15,device=dev)   # kind: .15 잡풀 .4 억새 .65 갈대 .9 마른풀
 bn=(dR<56)&(u.abs()>28); grass=torch.where(bn,.75+.35*noise(35,72,3),grass); kind=torch.where(bn,torch.where(noise(70,73,2)>-.1,.65,.4),kind); lv=(dR>=56)&(dR<76)&(fade>.5); grass=torch.where(lv,.45+.3*noise(30,74,2),grass); kind=torch.where(lv,.4,kind)
 for n,(g_,k_) in dict(reed=(.95,.65),silver=(.85,.4),flood=(.30,.65),weed=(.55,.9),field=(.16,.9),house=(.25,.15)).items(): m=plotT==T_ID[n]; grass=torch.where(m,(g_+.35*noise(28,80+T_ID[n],3)),grass); kind=torch.where(m,torch.full_like(kind,k_),kind)
-grass=grass*(1-.75*forest)*ss(.0,1.2,roadD)*ss(-.6,1.4,railD+.8*ss(.2,.6,noise(20,77,2)))*ss(.4,1.3,trailD)*torch.where(farmD<1.3,.12,1.)*(H>W_RIVER+.15)*(~((lkn<0)&(H<W_LAKE+.2)))*(town>0); 
+grass=grass*(1-.75*forest)*ss(.0,1.2,roadD)*ss(-.3,1.2,levD)*(~cornM)*ss(-.6,1.4,railD+.8*ss(.2,.6,noise(20,77,2)))*ss(.4,1.3,trailD)*torch.where(farmD<1.3,.12,1.)*(H>W_RIVER+.15)*(~((lkn<0)&(H<W_LAKE+.2)))*(town>0); 
 stp=ss(.34,.55,slope)*(1-.6*ss(1.15,1.6,slope))*(1-forest)*(town>6)*(lkn>12)*(dD>70)*(plotT==0)*ss(.4,2.0,roadD)*ss(1.6,3.2,railD)*(H>W_RIVER+.4)*(dR>64); sg=(.42+.80*noise(22,79,3)).clamp(0,.85); grass=torch.maximum(grass,stp*sg); kind=torch.where(stp>.3,torch.where(noise(38,83,3)>.12,.40,torch.where(noise(30,84,2)>.0,.9,.15)),kind)
 wet=ss(.0,1.5,lap)*.35+.55*torch.exp(-(H-W_RIVER).clamp(min=0)*.8)*(dR<60)+(plotT==3)*.95+(plotT==1)*.45+(plotT==5)*.25+ss(.15,1.2,flow)*.5*ss(.05,.12,slope); wet=wet.clamp(0,1)
 bare=ss(.55,.95,slope)*(.25+.75*ss(-.05,.35,noise(26,78,3)))+(farmD<2.0)*.8+(plotT==5)*.8+((lkn<9)&(lkn>-6)&(H<W_LAKE+1.6))*.8; bare=bare.clamp(0,1)

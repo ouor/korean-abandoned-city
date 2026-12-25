@@ -1,4 +1,4 @@
-import { rng } from '../core/layout.js';
+import { rng } from '../core/layout.js'; import { planted } from './tree_kit.js';
 import { buildTrees, CH } from './forest_trees.js'; import { signAtlas } from './forest_sign.js'; import { trail, lookout } from './forest_trail.js'; import { pass } from './forest_pass.js';
 /* 광역의 나무와 산길 시설. 나무 체계는 forest_trees, 생성은 forest_gen, 텍스처는 forest_art */
 export async function build(ctx) {
@@ -10,6 +10,8 @@ export async function build(ctx) {
   let s = 0; for (let i = 1; i < R.river.length; i++) { const a = R.river[i - 1], b = R.river[i], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; s += L; if (s < 34 || a[0] < -1300 || a[0] > 1300) continue; s = 0; if (!r.chance(.62) || Math.abs(a[0]) < 34 || Math.abs(a[0] - 360) < 26) continue; const sd = r.chance(.5) ? 1 : -1, n = r.int(1, 3); for (let k = 0; k < n; k++) { const o = sd * r.range(34, 50), t = r.range(-14, 14), x = a[0] - dz / L * o + dx / L * t, z = a[1] + dx / L * o + dz / L * t; if (R.height(x, z) > R.water.river + .25) add(x, z, 'will', r.range(.55, 1.15), 0); } }
   // 옛 국도변 미루나무, 들 가장자리 외톨이
   for (let z = 382; z < 700; z += 15.5) if (r.chance(.6)) add((z < 470 ? 13 : -9) + r.range(-.6, .6), z, 'pop', r.range(.7, 1.1), 0, .8); for (const [x, z, k, q] of [[-742, -372, 'pine', .8], [-505, -352, 'pine', .75], [-600, -315, 'will', .9], [-575, -285, 'will', .8], [-14, 366, 'will', 1], [352, 392, 'pop', .9], [380, 640, 'aca', .8], [-410, 610, 'aca', .9], [700, 480, 'will', .9], [-698, 480, 'pop', 1.05], [-700, 493, 'pop', .9]]) add(x, z, k, q, 0, .6);
+  // 읍내 둘레·역·마을의 마당 나무(다른 모듈이 심어 둔 자리)
+  for (const q of planted) extra.push({ x: q.x, y: q.y, z: q.z, kind: q.kind, H: q.H, yaw: q.yaw, k: 0 });
   const vil = R.roads.village.p.filter(p => p[0] > 500), byVil = (x, z, d) => vil.some(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < d * d);
   const E = [196, 92.6, -523]; // 전망대 눈: 남쪽 부채꼴의 시야선 위로 솟는 나무를 뺀다
   // 고속도로·연결로·철도 흙둑 비탈은 나무를 베어 둔다(8m 칸 지도)

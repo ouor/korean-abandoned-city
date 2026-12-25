@@ -29,7 +29,7 @@ export function street(ctx) {
     for (const t of [.3, .66]) b.tube('metal', Array.from({ length: 11 }, (_, i) => { const x = lerp(x0, -x0, i / 10), z = lerp(ZB, ZF, t); return [x, arc(z) - .03 - (Math.abs(x - 1.1) < .4 ? .05 * t : 0), z]; }), .016, 6, fs);
     const pc = (i, t1, jag, sag = 0) => { const q = rng(40 + i), n = 14, xs = x0 + i * Wd / bays + .02, xe = xs + Wd / bays - .04, cut = Array.from({ length: n + 1 }, (_, k) => clamp(t1 + (jag ? (q() - .5) * jag * (k % 2 ? 1 : .4) : 0))); K.grid('props_pc', n, 10, (a, v) => { const k = a * n, u = lerp(cut[Math.floor(k)], cut[Math.min(n, Math.ceil(k))], k % 1), z = lerp(ZB, ZF, u * v); return [lerp(xs, xe, a), arc(z) + .024 - sag * v * v * (.5 + .5 * a), z]; }, { c: [0, -9, 0], map: [0, 0, 1, 1], wear: .4, gi: false }); };
     pc(0, 1, 0); pc(1, .52, .4); pc(2, 1, 0, .12); pc(3, .22, .3, .02); pc(4, .74, .5, .2);
-    b.push({ x: .72, y: H + .1, z: .95, rx: .9, rz: .5 }); K.grid('props_pc', 7, 5, (a, v) => [(a - .5) * .5 * (1 - .4 * v), -v * .55 + .05 * Math.sin(a * 9), .03 * Math.sin(v * 5)], { map: [0, 0, .7, .5], wear: .4, gi: false }); b.pop();
+    b.push({ x: .72, y: arc(.95) + .01, z: .95, rx: .9, rz: .5 }); K.grid('props_pc', 7, 5, (a, v) => [(a - .5) * .5 * (1 - .4 * v), -v * .55 + .05 * Math.sin(a * 9), .03 * Math.sin(v * 5)], { map: [0, 0, .7, .5], wear: .4, gi: false }); b.pop();
     // 뒷유리: 가운데 칸은 깨짐
     for (const [xa, xb] of [[x0 + .05, -.67], [.67, -x0 - .05]]) b.quad('glass', [xa, .28, 0], [xb, .28, 0], [xb, 2.2, 0], [xa, 2.2, 0], { wear: 1, gi: false });
     shards((e) => [lerp(-.57, .57, e[0]), lerp(.28, 2.2, e[1]), 0], 8); crumbs(90, -.6, .6, -.3, .45, .008, 9);

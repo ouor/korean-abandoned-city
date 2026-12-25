@@ -1,6 +1,7 @@
 /* 외곽 시가지 전용 아틀라스 2장: te_atlas(간판·문·대문·글씨), te_weed(잡초·덩굴·낙엽) */
 import { mk, front, proj, text, weather, rustRun, spray, F as FT } from './signs_draw.js';
 import { rng } from '../core/layout.js';
+import { pumpAtlas } from './props_pump.js';
 const W = 4096, H = 2048;
 /* 가상 상호. 구도심 간판과 겹치지 않게 외곽다운 업종으로 */
 export const FRONT = [['해뜨는여인숙', 'inn'], ['역전다방', 'tea'], ['기찻길식당', 'soup'], ['대합실분식', 'snack'], ['삼거리수퍼', 'super'], ['한들농약종묘', 'herb'], ['제일오토바이', 'elec'], ['남문철물건재', 'hw'], ['강변매운탕', 'fish'], ['둑방갈비', 'bbq'], ['신성유리샷시', 'paint'], ['들녘방앗간', 'rice'], ['우정이발관', 'barber'], ['꽃님미용실', 'hair'], ['광명전파사', 'elec'], ['하나세탁소', 'clean'], ['장수건강원', 'herb'], ['용문각', 'chinese'], ['복지부동산', 'estate'], ['형제정육점', 'meat'], ['새봄문구사', 'stat'], ['통큰치킨호프', 'chicken'], ['대성카센타', 'hw'], ['백합다방', 'tea']];
@@ -36,7 +37,7 @@ export async function atlases(ctx) {
   cell('manhole', 3428, 1744, 200, 200, (q, w) => { q.fillStyle = '#4b4a46'; q.beginPath(); q.arc(100, 100, 97, 0, 7); q.fill(); q.strokeStyle = '#2a2927'; q.lineWidth = 6; q.beginPath(); q.arc(100, 100, 84, 0, 7); q.stroke(); for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) if (Math.hypot(i - 4, j - 4) < 4.2) { q.fillStyle = (i + j) % 2 ? '#5d5b55' : '#33322f'; q.fillRect(26 + i * 17, 26 + j * 17, 13, 13); } });
   cell('brickpile', 3632, 1744, 456, 300, (q, w, h) => { q.fillStyle = '#6e6a60'; q.fillRect(0, 0, w, h); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { q.fillStyle = r.pick(['#8c8980', '#7d796f', '#98958b']); q.fillRect(i * 58 + (j % 2) * 29 - 20, j * 38, 55, 35); } weather(q, w, h, r, .8); });
   mats.atlas('te_atlas', cv, { alphaTest: .5, rough: .6, fade: .8, streak: .8, bump: .15, porosity: .3 });
-  weeds(mats, r);
+  weeds(mats, r); await pumpAtlas({ mats, loadFonts, rng });
 }
 /* 잡초 8칸 + 덩굴 2칸 + 낙엽 1칸 */
 function weeds(mats, r) {
