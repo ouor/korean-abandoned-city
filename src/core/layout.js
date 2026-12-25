@@ -39,7 +39,7 @@ function row(face, front, start, dir, list) {
 const C = CROSS_WALK_END;
 // 서쪽(x<0) 북쪽 줄: 전면 +x. z=-5.8 부터 -z 로. 교차로 쪽 측면도 노출된다(corner).
 row('+x', -WALK_END, -C, -1, [
-  { w: 11, floors: 4, corner: 'right', tag: 'corner-pharmacy' },
+  { w: 11, floors: 4, corner: 'left', tag: 'corner-pharmacy' },
   { w: 9, floors: 3, tag: 'open-exit' },        // 열린 폐점포 + 비상구 유도등
   { w: 9, floors: 5, tag: '' },
   { gap: 2.6 },                                  // 골목 z=-34.8 ~ -37.4
@@ -47,14 +47,14 @@ row('+x', -WALK_END, -C, -1, [
   { w: 9, floors: 3 }, { w: 10, floors: 5, tag: 'church' }, { w: 11, floors: 4 }, { w: 9, floors: 3, detail: 1 }, { w: 12, floors: 4, detail: 1 }, { w: 9, floors: 3, detail: 1 },
 ]);
 row('-x', WALK_END, -C, -1, [
-  { w: 10, floors: 5, corner: 'left', tag: 'corner' },
+  { w: 10, floors: 5, corner: 'right', tag: 'corner' },
   { w: 9, floors: 4, tag: 'open' }, { w: 11, floors: 3, tag: '' }, { w: 9, floors: 4, tag: 'karaoke' }, // 지직거리는 노래방 간판
   { w: 10, floors: 5, tag: 'open' },
   { gap: 2.4 },
   { w: 10, floors: 3 }, { w: 12, floors: 4 }, { w: 9, floors: 5, detail: 1 }, { w: 10, floors: 3, detail: 1 }, { w: 9, floors: 4, detail: 1 },
 ]);
-row('+x', -WALK_END, C, 1, [{ w: 10, floors: 3, corner: 'left', tag: 'corner' }, { w: 9, floors: 4, tag: 'open' }, { w: 11, floors: 5 }, { w: 9, floors: 3, detail: 1 }]);
-row('-x', WALK_END, C, 1, [{ w: 11, floors: 4, corner: 'right', tag: 'corner' }, { w: 10, floors: 3, tag: '' }, { w: 9, floors: 4 }, { w: 11, floors: 5, detail: 1 }]);
+row('+x', -WALK_END, C, 1, [{ w: 10, floors: 3, corner: 'right', tag: 'corner' }, { w: 9, floors: 4, tag: 'open' }, { w: 11, floors: 5 }, { w: 9, floors: 3, detail: 1 }]);
+row('-x', WALK_END, C, 1, [{ w: 11, floors: 4, corner: 'left', tag: 'corner' }, { w: 10, floors: 3, tag: '' }, { w: 9, floors: 4 }, { w: 11, floors: 5, detail: 1 }]);
 // 교차 도로변 (모퉁이 건물 뒤쪽부터)
 row('+z', -C, LANE_X0, -1, [{ w: 9, floors: 3 }, { w: 10, floors: 4 }, { w: 9, floors: 3, detail: 1 }, { w: 12, floors: 4, detail: 1 }].map(o => ({ ...o, main: false })));
 row('-z', C, LANE_X0 + 3, -1, [{ w: 11, floors: 4 }, { w: 9, floors: 3 }, { w: 10, floors: 5, detail: 1 }, { w: 12, floors: 3, detail: 1 }].map(o => ({ ...o, main: false })));
@@ -70,10 +70,10 @@ export const ALLEYS = {
 
 // 살아 있는 조명 4개. color는 선형 RGB, power는 최대 세기. 상태값은 매 프레임 갱신.
 export const LIGHTS = [
-  { name: 'streetlamp', pos: [-2.35, 6.55, -27.0], color: [1.0, 0.56, 0.22], power: 60, range: 26 },  // 깜빡이는 나트륨 가로등
+  { name: 'streetlamp', pos: [-2.35, 6.55, -27.0], color: [1.0, 0.56, 0.22], power: 46, range: 26 },  // 깜빡이는 나트륨 가로등
   { name: 'karaoke', pos: [5.0, 4.55, -39.5], color: [1.0, 0.13, 0.32], power: 17, range: 18 },       // 지직거리는 노래방 돌출간판
-  { name: 'exit', pos: [-15.6, 2.55, -19.6], color: [0.10, 1.0, 0.42], power: 7, range: 14 },         // 비상구 유도등(열린 점포 안쪽)
-  { name: 'vending', pos: [-9.6, 1.35, -35.45], color: [0.62, 0.84, 1.0], power: 7, range: 11 },      // 골목 자판기
+  { name: 'exit', pos: [-15.6, 2.55, -19.6], color: [0.10, 1.0, 0.42], power: 3.6, range: 13 },         // 비상구 유도등(열린 점포 안쪽)
+  { name: 'vending', pos: [-9.6, 1.35, -35.45], color: [0.62, 0.84, 1.0], power: 4.2, range: 11 },      // 골목 자판기
 ];
 
 // 배수구(빗물받이): 연석 바로 옆 도로면

@@ -14,7 +14,7 @@ export const DEFS = {
   tile: { set: 'tile', set2: 'concrete', peel: .25, streak: 1, moss: .3, porosity: .15 },            // 외장 타일
   granite: { set: 'granite', streak: .7, moss: .2, porosity: .35 },
   shutter: { set: 'shutter', set2: 'rust', rust: 1, streak: .7, metalA: .55, porosity: .1 },         // 셔터: V축이 슬랫 방향
-  metal: { set: 'metal', set2: 'rust', rust: 1, streak: .6, porosity: .05, metalA: .0 },              // 도장 철제 (color로 페인트색)
+  metal: { set: 'metal', set2: 'rust', rust: 1, streak: .35, porosity: .05, metalA: .0 },              // 도장 철제 (color로 페인트색)
   alu: { set: 'metal', set2: 'rust', rust: .12, streak: .5, porosity: .05, metalA: .75, tint: 0xb9bbbb }, // 알루미늄 새시
   steel: { set: 'metal', set2: 'rust', rust: .55, streak: .6, metalA: .8, tint: 0x9b9d9e, porosity: .05 },  // 아연도금/스테인리스
   rust: { set: 'rust', streak: .4, porosity: .6 },
@@ -23,7 +23,7 @@ export const DEFS = {
   plastic: { set: 'metal', streak: .5, porosity: 0, beads: .6, rough: .8, bump: .3 },
   rubber: { set: 'metal', tint: 0x1c1c1b, streak: .3, porosity: .1, rough: 1.5 },
   bag: { set: 'fabric', tint: 0xffffff, porosity: 0, rough: .28, beads: .8, bump: .2 },                 // 쓰레기봉투 비닐
-  carpaint: { set: 'metal', set2: 'rust', rust: .35, streak: .9, porosity: 0, rough: .45, beads: 1, bump: .25, dust: 1, coat: 1 },
+  carpaint: { set: 'metal', set2: 'rust', rust: .35, streak: .9, porosity: 0, rough: .36, beads: 1, bump: .25, dust: .62, coat: 1 },
   chrome: { set: 'metal', metalA: 1, rough: .4, beads: .5, tint: 0xc8c8c8 },
   cable: { set: 'metal', tint: 0x131313, rough: 1.1, porosity: 0, bump: 0 },
   dirt: { set: 'dirt', moss: .6, porosity: .8 },
@@ -112,8 +112,8 @@ void main(){
 #endif
   // 빗물 얼룩 · 때 · 곰팡이
   float ex=rainExposure(vP,Ng); float gy=max(vP.y-.12,0.);
-  if(wallish){ float s1=texture(tNoise,vec2(wu*.83+seed,wv*.035)).r, s2=texture(tNoise,vec2(wu*2.7,wv*.06+.7)).g, s3=texture(tNoise,vec2(wu*.21,wv*.05+.2)).r; float st=smoothstep(.40,.72,s1*.45+s2*.35+s3*.30); float k=STREAK*(.35+.65*wear); alb*=mix(vec3(1.),vec3(.40,.40,.37),st*k*.85); 
-    alb=mix(alb,alb*vec3(.44,.47,.36),STREAK*smoothstep(.45,.75,nz.g+.25*exp(-gy*.7)-.1)*wear*.65); alb*=mix(1.,.52,exp(-gy*2.4)*(.5+.7*nz.r)*step(.01,STREAK)); }
+  if(wallish){ float s1=texture(tNoise,vec2(wu*.83+seed,wv*.035)).r, s2=texture(tNoise,vec2(wu*2.7,wv*.06+.7)).g, s3=texture(tNoise,vec2(wu*.21,wv*.05+.2)).r; float br=texture(tNoise,vec2(wu*.17+.1,wv*.13)).g; float st=smoothstep(.44,.80,s1*.40+s2*.45+s3*.25)*smoothstep(.36,.66,br); float fine=smoothstep(.5,.75,texture(tNoise,vec2(wu*6.3,wv*.09+seed)).r)*smoothstep(.40,.62,s3); float k=STREAK*(.35+.65*wear); alb*=mix(vec3(1.),vec3(.40,.40,.37),st*k*.9); alb*=1.-.30*fine*k; 
+    alb=mix(alb,alb*vec3(.44,.47,.36),STREAK*smoothstep(.34,.92,nz.g*.8+nz2.r*.25+.25*exp(-gy*.7)-.1)*wear*.8); alb*=mix(1.,.52,exp(-gy*2.4)*(.5+.7*nz.r)*step(.01,STREAK)); }
 #ifdef DUST
   { float up=smoothstep(.1,.9,Ng.y); vec3 du=vec3(.17,.155,.125)*(.7+.6*nz.r); float a=sat((.16+.62*up)*(.5+.9*nz.g)+.65*exp(-gy*2.6))*DUST; float dr=texture(tNoise,vec2(wu*3.,wv*.12)).r; a*=wallish?mix(1.,.35,smoothstep(.5,.62,dr)):1.; alb=mix(alb,du,a*.72); rough=mix(rough,.75,a*.65); }
 #endif
@@ -133,7 +133,7 @@ void main(){
 #ifdef EMISSIVE
   int ei=int(vX.z+.5)-1; if(ei>=0){ vec3 lc=uLCol[ei]/max(max(uLCol[ei].r,uLCol[ei].g),uLCol[ei].b); 
  #ifdef MAP
-    emi=mp.rgb*vC*uLI[ei]*vX.w*EMISSIVE*7.;
+    emi=mp.rgb*vC*uLI[ei]*vX.w*EMISSIVE*2.6;
  #else
     emi=mix(lc,vec3(1),.12)*uLI[ei]*vX.w*EMISSIVE*22.;
  #endif
@@ -144,7 +144,7 @@ void main(){
   { float sheet; vec2 wob=vec2(texture(tNoise,W*.23+seed).r,texture(tNoise,W*.23+seed).g)-.5; N=normalize(Ng+T*wob.x*.035+vec3(0,wob.y*.035,0)+T*(seed-.5)*.02); vec3 rm=room(vP,Ng,V,vUv,sheet); float dirt=sat(.16+.6*smoothstep(.4,.75,nz.g*.6+nz.r*.4)*wear); E=giE(vP,Ng,lp); vec3 dcol=vec3(.24,.23,.20)*E/PI; vec3 R=reflect(-V,N); float nv=sat(dot(N,V)); float fr=.055+.945*pow(1.-nv,5.); fr*=1.-.5*dirt; float rr=mix(.05,.35,dirt*.6); vec3 sp=envSpec(vP,Ng,R,rr)*fr; vec3 ds=vec3(0),dd=vec3(0); lampDirect(vP,Ng,V,max(rr,.12),vec3(.05),jit,dd,ds); vec3 col=rm*(E/PI)*1.1*(1.-fr)*(1.-dirt*.6)+dcol*dirt*.5+sp+ds+dd*dirt*.2; o0=vec4(applyFog(col,vP),1.); o1=vec4(Ng*.5+.5,.55); return; }
 #endif
 #ifdef GLASS
-  { E=giE(vP,Ng,lp); float dirt=sat((.05+.42*smoothstep(.45,.8,nz.g*.55+nz.r*.45))*(.4+wear)); vec4 bd=beads(W*.55+seed,uTime)*ex; N=normalize(Ng+(T*bd.x+vec3(0,bd.y,0))*.25); vec3 R=reflect(-V,N); float nv=sat(dot(N,V)); float fr=.06+.94*pow(1.-nv,5.); vec3 sp=envSpec(vP,Ng,R,.06+.3*dirt)*fr; vec3 ds=vec3(0),dd=vec3(0); lampDirect(vP,Ng,V,.15,vec3(.05),jit,dd,ds); float a=sat(fr+dirt*(1.-fr)); vec3 col=sp+ds+vec3(.25,.24,.21)*vC*(E/PI+dd)*dirt; float Tt=fogT(uCam,vP); col=mix(fogCol(-V)*a,col,Tt); o0=vec4(col,a); o1=vec4(0); return; }
+  { E=giE(vP,Ng,lp); float dirt=sat((.05+.42*smoothstep(.45,.8,nz.g*.55+nz.r*.45))*(.4+wear)); vec4 bd=beads(W*.55+seed,uTime)*ex; N=normalize(Ng+(T*bd.x+vec3(0,bd.y,0))*.25); vec3 R=reflect(-V,N); float nv=sat(dot(N,V)); float fr=.06+.94*pow(1.-nv,5.); vec3 sp=envSpec(vP,Ng,R,.06+.3*dirt)*fr; vec3 ds=vec3(0),dd=vec3(0); lampDirect(vP,Ng,V,.15,vec3(.05),jit,dd,ds); float a=sat(fr+dirt*(1.-fr)); vec3 col=sp+ds+vec3(.25,.24,.21)*vC*(E/PI+dd)*dirt; float Tt=fogT(uCam,vP); col=col*Tt+fogCol(-V)*a*(1.-Tt)*fogLit(vP); o0=vec4(col,a); o1=vec4(0); return; }
 #endif
   E=giE(vP,normalize(mix(Ng,N,.6)),lp); vec3 El=lp.x*uLCol[0]+lp.y*uLCol[1]+lp.z*uLCol[2]+lp.w*uLCol[3];
 #ifdef FOLIAGE

@@ -10,9 +10,10 @@ import { Post } from './core/post.js';
 import { Rain } from './fx/rain.js';
 import { makeSky, bakeRainOcc, bakeEnv } from './core/sky.js';
 import { Player } from './player.js';
+import { makePuddle } from './core/puddle.js';
 import { Lights } from './fx/lights.js';
 const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
-const MODS = Q.get('only') ? Q.get('only').split(',') : ['ground', 'buildings', 'interiors', 'props', 'vehicles', 'vegetation', 'distant'];
+const MODS = Q.get('only') ? Q.get('only').split(',') : ['ground', 'buildings', 'signs', 'interiors', 'props', 'vehicles', 'vegetation', 'distant'];
 const canvas = $('#c'), shot = Q.has('shot');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: shot });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; renderer.autoClear = true;
@@ -22,17 +23,18 @@ const wait = () => new Promise(r => setTimeout(r, 0));
 
 async function boot() {
   const t0 = performance.now(); progress(.04, '표면을 적시는 중'); await wait();
-  const mats = new Materials(makeTextures(renderer)); progress(.12, '거리를 짓는 중'); await wait();
+  const tex = makeTextures(renderer), mats = new Materials(tex);  progress(.12, '거리를 짓는 중'); await wait();
   const ctx = { THREE, Builder, builders: [], mats, layout, scene, camera, renderer, G, rng: layout.rng, updates: [], colliders: [], drips: [], emitters: [], loadFonts };
-  await gather0(ctx);
+  ctx.puddleAt = makePuddle(renderer, mats); await gather0(ctx);
+  const rooms = layout.LOTS.filter(l => l.tag?.startsWith('open')); ctx.indoor = (p) => rooms.some(l => { const q = l.face === '+x' ? [l.x - p.x, l.z - p.z] : [p.x - l.x, p.z - l.z]; return q[0] > .15 && q[0] < l.d && q[1] > 0 && q[1] < l.w; });
   const meshes = []; for (const b of ctx.builders) { meshes.push(...b.build(mats, scene)); ctx.colliders.push(...b.colliders); ctx.drips.push(...b.drips); ctx.emitters.push(...b.emitters); }
   progress(.55, '빛이 스미는 길을 찾는 중'); await wait();
   const gi = new GI(renderer); for (const m of meshes) if (!mats.noGI(m.userData.key) && m.name.split(':')[0] !== 'distant') gi.addMesh(m, mats.avg(m.userData.key)); for (const b of ctx.builders) for (const f of b.fills) gi.fill(f.box, f.color); gi.upload(layout.groundHeight); gi.vox = null; progress(.68); await wait();
   bakeRainOcc(renderer, scene, meshes.filter(m => !mats.noGI(m.userData.key) && m.name.split(':')[0] !== 'distant'), layout);
-  const sky = makeSky(scene), lights = new Lights(ctx), rain = new Rain(ctx), post = new Post(renderer, scene, camera, ctx), player = new Player(camera, ctx, canvas);
+  const sky = makeSky(scene), lights = new Lights(ctx), rain = new Rain(ctx), post = new Post(renderer, scene, camera, ctx), player = new Player(camera, ctx, canvas); rain.attach(post, camera); if (shot) post.lens.value = +(Q.get('lens') ?? 0);
   for (let i = 0; i < 6; i++) { for (let k = 0; k < 6; k++) gi.update(80, i ? .3 : 1, 40); renderer.getContext().finish?.(); progress(.7 + i * .03, '빛이 스미는 길을 찾는 중'); await wait(); }
-  bakeEnv(renderer, scene, [0, 4, -30]); progress(.93, '비를 뿌리는 중'); await wait();
   const resize = () => { const w = +Q.get('w') || innerWidth, h = +Q.get('h') || innerHeight; post.resize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+  progress(.88, '비를 뿌리는 중'); await wait(); renderer.setRenderTarget(post.main); await renderer.compileAsync(scene, camera); await renderer.compileAsync(post.overlay, camera); renderer.setRenderTarget(null); progress(.95); await wait(); bakeEnv(renderer, scene, [0, 4, -30]);
   const clock = { t: 0, last: performance.now() }; let frames = 0, fpsT = 0, fps = 0, audio = null, running = false;
   const step = (dt) => { clock.t += dt; G.uTime.value = clock.t % 3600; G.uFrame.value++; lights.update(dt, clock.t); if (!shot) player.update(dt); for (const u of ctx.updates) u(dt, clock.t); camera.updateMatrixWorld(); rain.update(dt, camera); audio?.update(dt, camera, player); gi.update(gi.sweep < 40 ? 24 : 8, .06, 40); renderer.info.reset(); post.render(dt); };
   const loop = () => { const n = performance.now(), dt = Math.min(.05, (n - clock.last) / 1000); clock.last = n; step(dt); frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; } requestAnimationFrame(loop); };

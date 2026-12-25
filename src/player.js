@@ -1,1 +1,25 @@
-export class Player { constructor(c) { this.camera = c; c.position.set(0, 1.65, 20); } update() {} lock() {} }
+import * as THREE from 'three';
+import { groundHeight } from './core/layout.js';
+/* 바디캠 보행: 눈높이 1.62m, 가속·관성, 비대칭 헤드밥, 손떨림, 발걸음 이벤트 */
+export class Player {
+  constructor(camera, ctx, el) {
+    this.camera = camera; this.ctx = ctx; this.el = el; this.pos = new THREE.Vector3(1.1, 0, 31); this.vel = new THREE.Vector3(); this.yaw = .03; this.pitch = .03; this.sy = this.yaw; this.sp = this.pitch; this.keys = {}; this.eye = 1.62; this.phase = 0; this.t = 0; this.y = groundHeight(1.1, 31); this.foot = 0; this.onStep = null; this.roll = 0; this.land = 0; this.speed = 0; this.active = false; this.lastSide = 1;
+    addEventListener('keydown', e => { this.keys[e.code] = true; if (this.active && /Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', e => { this.keys[e.code] = false; }); addEventListener('blur', () => { this.keys = {}; });
+    document.addEventListener('mousemove', e => { if (document.pointerLockElement !== el) return; this.look(e.movementX * .0019, e.movementY * .0019); });
+    el.addEventListener('click', () => { if (this.active && !document.pointerLockElement) this.lock(); }); let drag = null; el.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { drag = null; }); addEventListener('pointermove', e => { if (!drag || document.pointerLockElement) return; this.look((e.clientX - drag[0]) * -.003, (e.clientY - drag[1]) * -.003); drag = [e.clientX, e.clientY]; });
+    this.boxes = ctx.colliders.filter(b => b.max.y > .38 && b.min.y < 1.75);
+  }
+  look(dx, dy) { this.yaw -= dx; this.pitch = Math.max(-1.35, Math.min(1.4, this.pitch - dy)); }
+  lock() { this.active = true; try { this.el.requestPointerLock()?.catch?.(() => {}); } catch { } }
+  collide() { const p = this.pos, R = .27; for (let it = 0; it < 2; it++) for (const b of this.boxes) { const gy = this.y; if (b.max.y < gy + .32) continue; const cx = Math.max(b.min.x, Math.min(p.x, b.max.x)), cz = Math.max(b.min.z, Math.min(p.z, b.max.z)), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) continue; if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (R - d) / d; p.x += dx * k; p.z += dz * k; } else { const a = p.x - b.min.x, c = b.max.x - p.x, e = p.z - b.min.z, f = b.max.z - p.z, m = Math.min(a, c, e, f); if (m === a) p.x = b.min.x - R; else if (m === c) p.x = b.max.x + R; else if (m === e) p.z = b.min.z - R; else p.z = b.max.z + R; } } p.x = Math.max(-60, Math.min(60, p.x)); p.z = Math.max(-108, Math.min(45, p.z)); }
+  surface() { const p = this.pos, L = this.ctx.layout; if (this.ctx.indoor?.(p)) return 'indoor'; const k = this.ctx.puddleAt?.(p.x, p.z) ?? 0; if (k > .5) return 'puddle'; const h = groundHeight(p.x, p.z); return h === 0 ? 'asphalt' : h > .1 ? 'paver' : 'dirt'; }
+  update(dt) {
+    this.t += dt; const k = this.keys, f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), run = k.ShiftLeft || k.ShiftRight; let mx = Math.min(1, Math.hypot(f, s)); const sp = this.active ? (run ? 2.9 : 1.45) : 0, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), L = Math.hypot(f, s) || 1; const tx = (-sn * f + cs * s) / L * sp * mx, tz = (-cs * f - sn * s) / L * sp * mx, a = 1 - Math.exp(-dt * (mx ? 6 : 8)); this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
+    const ox = this.pos.x, oz = this.pos.z; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; this.collide(); const v = Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-4); this.speed += (v - this.speed) * Math.min(1, dt * 10); const g = groundHeight(this.pos.x, this.pos.z); this.y += (g - this.y) * Math.min(1, dt * 11);
+    // 보행 위상: 한 걸음 = PI
+    const stride = .62 + .12 * this.speed, w = Math.min(1, this.speed / 1.3); const ph0 = this.phase; this.phase += this.speed / stride * Math.PI * dt; if (Math.floor(this.phase / Math.PI) !== Math.floor(ph0 / Math.PI) && this.speed > .25) { this.foot ^= 1; this.land = 1; this.onStep?.({ surface: this.surface(), speed: this.speed, foot: this.foot }); } this.land *= Math.exp(-dt * 9);
+    const p = this.phase, t = this.t, n = (q, o) => Math.sin(q * 1.0 + o) * .5 + Math.sin(q * 2.17 + o * 2.3) * .3 + Math.sin(q * 4.3 + o * 5.1) * .2; const bobY = -Math.abs(Math.cos(p)) * .034 * w - this.land * .012 * w, bobX = Math.sin(p) * .021 * w;
+    // 시선은 약간 늦게 따라오고, 몸에 붙은 카메라 특유의 잔떨림
+    const lag = 1 - Math.exp(-dt * 17); const dy = this.yaw - this.sy; this.sy += dy * lag; this.sp += (this.pitch - this.sp) * lag; this.roll += (-(s * .012) * w - dy * .10 - this.roll) * Math.min(1, dt * 5); const c = this.camera; c.position.set(this.pos.x + cs * bobX, this.y + this.eye + bobY + n(t * .9, 1.) * .005, this.pos.z - sn * bobX); const am = .0034 + .0030 * w; c.rotation.set(this.sp + n(t * 1.1, 0) * am + Math.sin(p * 2 + .6) * .0050 * w - this.land * .0045 * w, this.sy + n(t * .83, 3.) * am + Math.sin(p) * .0052 * w, this.roll + n(t * .7, 6.) * .0036 + Math.sin(p + .4) * .0062 * w, 'YXZ');
+  }
+}

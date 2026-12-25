@@ -5,12 +5,12 @@
 import sys, argparse, pathlib, functools, tempfile, time
 print=functools.partial(print,flush=True); T0=time.time()
 from playwright.sync_api import sync_playwright
-ap=argparse.ArgumentParser(); ap.add_argument('cams',nargs='+'); ap.add_argument('--only',default=''); ap.add_argument('--out',default='shots'); ap.add_argument('--w',type=int,default=1280); ap.add_argument('--h',type=int,default=720); ap.add_argument('--js',default=''); ap.add_argument('--n',type=int,default=40); ap.add_argument('--port',default='5199'); ap.add_argument('--angle',default='vulkan'); ap.add_argument('--timeout',type=int,default=60); a=ap.parse_args()
+ap=argparse.ArgumentParser(); ap.add_argument('cams',nargs='+'); ap.add_argument('--only',default=''); ap.add_argument('--out',default='shots'); ap.add_argument('--w',type=int,default=1280); ap.add_argument('--h',type=int,default=720); ap.add_argument('--js',default=''); ap.add_argument('--jsfile',default=''); ap.add_argument('--n',type=int,default=40); ap.add_argument('--port',default='5199'); ap.add_argument('--angle',default='vulkan'); ap.add_argument('--timeout',type=int,default=60); a=ap.parse_args()
 out=pathlib.Path(a.out); out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     prof=pathlib.Path(tempfile.gettempdir())/('kac-prof-'+a.angle+'-'+pathlib.Path(a.out).name)  # 셰이더 디스크 캐시 유지
     b=p.chromium.launch_persistent_context(str(prof),channel='chromium',headless=True,viewport={'width':a.w,'height':a.h},args=['--use-angle='+a.angle,'--enable-gpu','--ignore-gpu-blocklist','--enable-unsafe-swiftshader=false'])
-    pg=b.new_page(); seen=set()
+    pg=b.new_page(); pg.add_init_script("Element.prototype.requestPointerLock=function(){return Promise.resolve()};"); seen=set()
     def log(m):
         t=m.text[:1500]
         if t.startswith('[t]'): print('%.1f'%(time.time()-T0),t); return
@@ -27,6 +27,7 @@ with sync_playwright() as p:
     print('ready %.1fs'%(time.time()-T0))
     f=pg.evaluate('window.__fail||""')
     if f: print('BOOT FAIL',f); sys.exit(1)
+    if a.jsfile: a.js=open(a.jsfile,encoding='utf8').read()
     if a.js: print('js:',pg.evaluate(a.js))
     for c in a.cams:
         n,v=c.split(':'); v=[float(x) for x in v.split(',')]; fov=v[5] if len(v)>5 else 74
