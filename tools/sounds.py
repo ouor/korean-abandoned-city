@@ -1,5 +1,5 @@
 """Freesound 녹음을 공식 API로 찾아 받고, 게임용 루프·단발음으로 다듬는다.
-  준비: https://freesound.org/apiv2/apply 에서 받은 키를 환경 변수 FREESOUND_API_KEY 에 넣는다(파일에 적지 않는다).
+  준비: https://freesound.org/apiv2/apply 에서 받은 키를 .env 의 FREESOUND_API_KEY 에 넣는다(.env.example 참고, 환경 변수가 있으면 그쪽이 우선).
   python tools/sounds.py find [이름..]   후보를 shots/snd/<이름>/ 에 받고 분석표와 스펙트로그램을 만든다
   python tools/sounds.py build           tools/sounds.json 의 선택을 public/audio/ 와 docs/소리출처.md 로 굽는다
 라이선스는 CC0 와 CC BY 만 쓴다(비영리·Sampling+ 제외)."""
@@ -23,9 +23,15 @@ PLAN = {
  'step_asphalt': (['footsteps wet asphalt','footsteps wet pavement'],'shot',1,.9,(3,90)), 'step_puddle': (['footsteps puddle','footsteps water splash'],'shot',1,.9,(3,90)),
  'step_dirt': (['footsteps mud','footsteps wet grass'],'shot',1,.9,(3,90)), 'step_indoor': (['footsteps debris','footsteps concrete interior gritty'],'shot',1,.9,(3,90)), 'step_wood': (['footsteps wood deck','footsteps wooden bridge'],'shot',1,.9,(3,90)),
 }
+def env(name):
+    if os.environ.get(name): return os.environ[name]
+    f = ROOT/'.env'
+    for l in f.read_text(encoding='utf-8-sig').splitlines() if f.exists() else []:
+        k, _, v = l.partition('=')
+        if k.strip() == name: return v.strip().strip('"\'')
 def api(path, **q):
-    key = os.environ.get('FREESOUND_API_KEY')
-    if not key: sys.exit('FREESOUND_API_KEY 환경 변수가 없습니다. 파일 첫머리의 준비 항목을 보세요.')
+    key = env('FREESOUND_API_KEY')
+    if not key: sys.exit('.env 의 FREESOUND_API_KEY 가 비어 있습니다. .env.example 을 보세요.')
     r = urllib.request.Request('https://freesound.org/apiv2/'+path+'?'+urllib.parse.urlencode(q), headers={'Authorization':'Token '+key}); return json.load(urllib.request.urlopen(r, timeout=20))
 def dec(p, ch):
     raw = subprocess.run(['ffmpeg','-v','error','-i',str(p),'-ac',str(ch),'-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout; return np.frombuffer(raw,np.float32).reshape(-1,ch).copy()
