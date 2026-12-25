@@ -22,7 +22,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const PRI = { exp: 0, old2: 1, local: 2, farm: 4, levee: 5, ramp: 3, dirt: 7 };
 export const rank = (e) => (PRI[e.kind] ?? 9) + (e.name === 'farm' ? 1.5 + e.f * .001 : (e.name.length * 7 + e.name.charCodeAt(e.name.length - 1)) * .0005);
 /* 길 me(높이 y) 위의 점에서 다른 길과의 관계. jn 다른 길 안쪽 깊이(밖이면 음수), hi·q 는 위 순위 길 */
-export const meet = (L, y, me) => { let jn = -30, hi = -30, q = null; for (const r of L) { if (r.kind === 'rail' || r.kind === 'trail' || (r.name === me.name && r.f === me.f) || Math.abs(r.y - y) > .9) continue; const v = r.over > 0 ? Math.min(-r.over, r.hw - Math.abs(r.side)) : r.hw - Math.abs(r.side); if (v > jn) jn = v; if (rank(r) < rank(me) && v > hi) { hi = v; q = r; } } return { jn, hi, q }; };
+const LOW = new Set(['farm', 'dirt', 'local']); // 들길끼리는 높이 차가 커도 경사로로 이어진다
+export const meet = (L, y, me) => { let jn = -30, hi = -30, q = null; for (const r of L) { if (r.kind === 'rail' || r.kind === 'trail' || (r.name === me.name && r.f === me.f) || Math.abs(r.y - y) > (LOW.has(r.kind) && LOW.has(me.kind) ? 1.7 : .9)) continue; const v = r.over > 0 ? Math.min(-r.over, r.hw - Math.abs(r.side)) : r.hw - Math.abs(r.side); if (v > jn) jn = v; if (rank(r) < rank(me) && v > hi) { hi = v; q = r; } } return { jn, hi, q }; };
 export const snapW = (hi) => { const w = Math.min(1, Math.max(0, (hi + 4) / 4)); return w * w * (3 - 2 * w); };
 export async function loadRegion() {
   const base = import.meta.env.BASE_URL + 'region/'; const img = async (n) => { const b = await (await fetch(base + n)).blob(); return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
