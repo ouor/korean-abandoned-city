@@ -27,12 +27,16 @@ const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; const camera = 
 const wait = () => new Promise(r => setTimeout(r, 0));
 
 async function boot() {
+  const audit = Q.has('audit') && await import('./core/audit.js'); if (audit) audit.install(Builder);
   const t0 = performance.now(); progress(.04, '표면을 적시는 중'); await wait();
   const regionP = loadRegion(); const tex = makeTextures(renderer), mats = new Materials(tex);  progress(.12, '거리를 짓는 중'); await wait();
   const ctx = { THREE, Builder, builders: [], mats, layout, scene, camera, renderer, G, rng: layout.rng, updates: [], colliders: [], drips: [], emitters: [], cullers: [], loadFonts }; ctx.region = await regionP;
   ctx.puddleAt = makePuddle(renderer, mats); await gather0(ctx);
   const rooms = layout.LOTS.filter(l => l.tag?.startsWith('open')); ctx.indoor = (p) => rooms.some(l => { const q = l.face === '+x' ? [l.x - p.x, l.z - p.z] : [p.x - l.x, p.z - l.z]; return q[0] > .15 && q[0] < l.d && q[1] > 0 && q[1] < l.w; });
   const meshes = []; for (const b of ctx.builders) { meshes.push(...b.build(mats, scene)); ctx.colliders.push(...b.colliders); ctx.drips.push(...b.drips); ctx.emitters.push(...b.emitters); }
+  if (audit && Q.get('audit') !== 'full') { // 품질 검사: 형상만 필요하므로 조명·셰이더 준비를 건너뛴다
+    G.tRainOcc.value ??= tex.noise; const world = ctx.world = new World(ctx, meshes); for (const f of ctx.cullers) f(camera.position, 3000); audit.mark(mats); window.__app = { audit, Builder, scene, ctx, world, region: ctx.region }; window.__ready = true; return;
+  }
   progress(.55, '빛이 스미는 길을 찾는 중'); await wait();
   const RG = layout.REGION, solid = meshes.filter(m => !mats.noGI(m.userData.key)), near = solid.filter(m => { const b = m.geometry.boundingBox; return b.max.x > RG.x0 && b.min.x < RG.x1 && b.max.z > RG.z0 && b.min.z < RG.z1; }); for (const m of solid) m.layers.enable(1); G.ground?.mesh.layers.enable(1); if (G.ground) G.ground.mesh.userData.range = 700;
   const gi = new GI(renderer); for (const m of near) gi.addMesh(m, mats.avg(m.userData.key)); for (const b of ctx.builders) for (const f of b.fills) gi.fill(f.box, f.color); gi.upload(layout.groundHeight); gi.vox = null; progress(.68); await wait();
@@ -51,7 +55,8 @@ async function boot() {
   for (let i = 0; i < warm.near.length; i++) { warm.one(warm.near[i]); if (i % 3 === 2) { warm.flush(); progress(.95 + .045 * i / warm.near.length, '빗물을 입히는 중'); await wait(); } }
   step(0); warm.flush(); progress(1, '준비되었습니다.'); $('#go').hidden = false; $('#bar').style.visibility = 'hidden';
   const map = makeMap({ spots: SPOTS, region: ctx.region, player, onGo: (s) => { const p = player; p.pos.set(s.x, 0, s.z); p.y = ctx.region.ground(s.x, s.z, s.y !== undefined ? s.y + .5 : 1e9); p.yaw = p.sy = s.yaw * Math.PI / 180; p.pitch = p.sp = 0; p.vel.set(0, 0, 0); camera.position.set(s.x, p.y + 1.62, s.z); post.cut(); world.update(0, camera, true); player.lock(); } });
-  window.__app = { THREE, world, map, region: ctx.region, scene, camera, renderer, post, gi, G, player, ctx, lights, rain, step, get fps() { return fps; }, loadMs: performance.now() - t0, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, load: window.__app.loadMs }) };
+  if (audit) audit.mark(mats);
+  window.__app = { audit, THREE, world, map, region: ctx.region, scene, camera, renderer, post, gi, G, player, ctx, lights, rain, step, get fps() { return fps; }, loadMs: performance.now() - t0, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fps, load: window.__app.loadMs }) };
   /* 스크린샷용: 위치/각도 고정 후 n프레임 진행 */
   window.__view = async (x, y, z, yaw, pitch = 0, n = 40, fov) => { if (fov) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.position.set(x, y, z); camera.rotation.set(pitch * Math.PI / 180, yaw * Math.PI / 180, 0, 'YXZ'); post.cut?.(); world.update(0, camera, true); for (let i = 0; i < n; i++) { step(1 / 60); if (i % 8 === 7) await wait(); } return window.__app.info(); };
   if (shot) { $('#start').style.display = 'none'; window.__ready = true; } else requestAnimationFrame(loop);

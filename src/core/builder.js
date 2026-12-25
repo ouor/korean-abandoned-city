@@ -30,7 +30,7 @@ export class Builder {
     b.pos.need(n * 3); b.nrm.need(n * 4); b.uv.need(n * 2); b.col.need(n * 4); b.aux.need(n * 4); b.gi.need(n); b.idx.need(I.length);
     _c.set(o.color ?? 0xffffff); const cr = _c.r, cg = _c.g, cb = _c.b;
     const a0 = Math.round((o.wear ?? 0.5) * 255), a1 = Math.round((o.seed ?? Math.random()) * 255), a2 = o.emit === undefined ? 0 : o.emit + 1, a3 = Math.round((o.emitPow ?? 1) * 255), g = o.gi === false ? 0 : 1, us = o.uvScale ?? 1;
-    const base = b.nv;
+    const base = b.nv; if (Builder.audit) Builder.audit(this, b, base, n, b.idx.n, I.length); // 품질 검사(core/audit.js)
     for (let i = 0; i < n; i++) {
       _v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(M); b.pos.a[b.pos.n++] = _v.x; b.pos.a[b.pos.n++] = _v.y; b.pos.a[b.pos.n++] = _v.z;
       _n.set(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]).applyMatrix3(NM).normalize(); b.nrm.a[b.nrm.n++] = _n.x * 127; b.nrm.a[b.nrm.n++] = _n.y * 127; b.nrm.a[b.nrm.n++] = _n.z * 127; b.nrm.n++;
