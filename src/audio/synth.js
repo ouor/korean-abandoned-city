@@ -145,6 +145,12 @@ const MAKE = {
     const w = white(N), a = sweep(w, (t) => 330 + 520 * gl(t), 2.2, sr, true), b = sweep(w, (t) => 1100 + 1500 * fl(t), 1.6, sr, true);
     for (let i = 0; i < N; i++) o[i] += a[i] * (.5 + .9 * fl(i / sr)) * .9 + b[i] * .75; modal(o.slice(), [[146, .02, .006], [227, .016, .008], [410, .012, .008]], sr, true, o); return rmsNorm([o], .1); }),
   wind: (sr) => { const T = 10.7, N = T * sr | 0, g = drift(T, 14); return [rmsNorm(many(2, () => { const x = filt(filt(white(N), 'lp', 170, .6, sr, true), 'hp', 45, .7, sr, true), y = filt(white(N), 'bp', 460, .5, sr, true); for (let i = 0; i < N; i++) x[i] = (x[i] + y[i] * .16) * (.5 + g(i / sr)); return x; }), .1)]; },
+  /* 숲비: 잎에 부딪히는 잔 알갱이와 가지에서 모여 떨어지는 굵은 방울 */
+  leaves: (sr) => { const T = 9.7, N = T * sr | 0, g = drift(T, 8), c = many(2, () => { const x = white(N); for (let i = 0; i < N; i++) x[i] *= .10; for (let k = 0; k < T * 900; k++) { const at = R() * N | 0; spit(x, at, rr(.0012, .005), heavy() * (.5 + g(at / sr)), sr, rr(.15, .6)); } for (let k = 0; k < T * 26; k++) { const at = R() * N | 0, a = rr(.4, 1.3); hit(x, at, rr(.6, 2) * .001 * sr, a, .7); spit(x, at, rr(.004, .010), a * .8, sr, .25); } filt(x, 'hp', 240, .6, sr, true); return filt(x, 'lp', 4200, .5, sr, true); }); return [rmsNorm(c, .1)]; },
+  /* 갈대·억새: 바람 결에 따라 밝기와 세기가 함께 움직이는 마른 스침 */
+  reeds: (sr) => { const T = 12.1, N = T * sr | 0, g = drift(T, 9); return [rmsNorm(many(2, () => { const f = drift(T, 90), x = sweep(white(N), (t) => 1700 + 2600 * g(t), .55, sr, true); for (let i = 0; i < N; i++) { const t = i / sr, a = g(t); x[i] *= (.12 + a * a) * (.55 + .9 * f(t)); } for (let k = 0; k < T * 60; k++) { const at = R() * N | 0; spit(x, at, rr(.001, .004), rr(.1, .5) * g(at / sr), sr, .8); } return filt(x, 'lp', 6500, .5, sr, true); }), .1)]; },
+  /* 흐르는 물: 낮은 웅웅거림 위에 기포 떼 */
+  river: (sr) => { const T = 10.3, N = T * sr | 0; return [rmsNorm(many(2, () => { const fl = drift(T, 40), gl = drift(T, 23), w = white(N), o = filt(filt(w.slice(), 'lp', 700, .5, sr, true), 'hp', 90, .6, sr, true), b = sweep(w, (t) => 900 + 1400 * gl(t), 1.1, sr, true); for (let i = 0; i < N; i++) o[i] = o[i] * .8 + b[i] * .30 * (.4 + fl(i / sr)); for (let k = 0; k < T * 260; k++) { const at = R() * N | 0, f = lr(260, 1900); bubble(o, at, f, heavy() * .55 * (.2 + fl(at / sr)), sr, rr(.05, .3), true, 1.4); } return o; }), .1)]; },
   hiss: (sr) => [rmsNorm([white(6.1 * sr | 0)], .25)],
   creak: (sr) => many(8, () => creak(sr)), rattle: (sr) => many(5, () => rattle(sr, false)), bang: (sr) => many(4, () => rattle(sr, true)),
   humLamp: (sr) => [rmsNorm([hum(sr, [[60, .15], ...many(16, (k) => [120 * (k + 1), rr(.4, 1) / Math.pow(k + 1, 1.05)])], (o, N) => { const w = filt(white(N), 'bp', 2600, .6, sr, true); for (let i = 0; i < N; i++) o[i] += w[i] * Math.pow(Math.abs(Math.sin(TAU * 60 * i / sr)), 10) * .9; })], .1)],
@@ -158,7 +164,7 @@ const MAKE = {
   irAlley: (sr) => [ir(sr, { T: .95, len: 1.1, gap: .0077, taps: 22, tapDecay: .85, lp0: 2700, lp1: 550, tailAmp: .4, onset: .02 })],
   irIndoor: (sr) => [ir(sr, { T: .72, len: .85, gap: .0113, taps: 10, tapDecay: .74, lp0: 4300, lp1: 1200, tailAmp: .7, onset: .012 })],
 };
-export const NAMES = ['irStreet', 'irAlley', 'irIndoor', 'far', 'near', 'drops', ...Object.keys(MAKE).filter((k) => k.startsWith('step_')), 'rustle', 'wind', 'hiss', 'gutter', 'shutter', 'puddle', 'drip', 'carRoof', 'metalRoof', 'awning', 'glass', 'cloth', 'humLamp', 'humSign', 'vending', 'zap', 'creak', 'rattle', 'bang', 'thunder'];
+export const NAMES = ['irStreet', 'irAlley', 'irIndoor', 'far', 'near', 'drops', ...Object.keys(MAKE).filter((k) => k.startsWith('step_')), 'rustle', 'wind', 'hiss', 'leaves', 'reeds', 'river', 'gutter', 'shutter', 'puddle', 'drip', 'carRoof', 'metalRoof', 'awning', 'glass', 'cloth', 'humLamp', 'humSign', 'vending', 'zap', 'creak', 'rattle', 'bang', 'thunder'];
 /* 젖은 표면의 '공기감': 미분 성분을 섞어 고역을 세우고 원래 음량으로 되돌린다 */
 const AIR = { shutter: 9, metalRoof: 9, glass: 6, gutter: 10, drip: 7, puddle: 4, awning: 3, cloth: 3, carRoof: 2, creak: 3, rattle: 6, bang: 4 };
 function air(chs, k) { let e = 0, n = 0; for (const x of chs) { let p = x[x.length - 1]; for (let i = 0; i < x.length; i++) { const v = x[i]; e += v * v; n++; x[i] = v + k * (v - p); p = v; } } return rmsNorm(chs, Math.sqrt(e / n)); }

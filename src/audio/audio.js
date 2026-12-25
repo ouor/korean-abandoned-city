@@ -1,5 +1,6 @@
 import { facade } from '../core/facade.js';
 import { NAMES, make } from './synth.js';
+import { inTown } from '../region/region.js';
 /* 절차 합성 음향. 파형은 워커가 만들고(synth.js), 여기서는 배치·감쇠·차폐·잔향만 맡는다.
    신호 흐름: 빗소리 층 ─ 지붕 저역통과 ─┐
              점음원(HRTF 12) ─ 차폐 LP ──┼─ 합 ─ 페이드 ─ 음소거 ─ 컴프 ─ 리미터 ─ 소프트클립
@@ -43,6 +44,8 @@ export class AudioWorld {
     // 빗소리 층 (넓은 경로 + 골목용 모노 경로)
     this.roof = this._bq('lowpass', 18000, .5, this.mix, this._gain(.1, this.rev)); this.wide = this._gain(1, this.roof); this.narrow = this._gain(0, this.roof); this.narrow.channelCount = 1; this.narrow.channelCountMode = 'explicit';
     this.gFar = this._gain(0, this.wide, this.narrow); this.gNear = this._gain(0, this.wide, this.narrow); this.gDrops = this._gain(0, this.roof); this.gWind = this._gain(0, this.wide);
+    // 광역: 숲비·갈대밭은 둘러싸고, 물소리는 가장 가까운 물길 쪽에서 들린다
+    this.gLeaves = this._gain(0, this.roof); this.gReeds = this._gain(0, this.roof); this.waterPan = this._pan(9, 1.15, this.mix, this._gain(.12, this.rev)); this.waterPan.panningModel = 'equalpower'; this.gWater = this._gain(0, this.waterPan); this.field = { out: 0, forest: 0, reeds: 0 };
     // 실내에서 트인 전면으로 들어오는 빗소리
     this.doorPan = this._pan(2.5, .8, this.mix); this.door = this._gain(0, this.doorPan);
     this.points = this._gain(.8, this.mix, this._gain(.28, this.rev)); this.fx = this._gain(1, this.mix, this._gain(.7, this.rev));
@@ -91,6 +94,7 @@ export class AudioWorld {
     const cv = this.conv.find((c) => c.name === name); if (cv) cv.c.buffer = this.buf[name][0];
     if (name === 'far') { this._loop('far', this.gFar); const t = ac.currentTime; this.master.gain.setValueAtTime(0, t); this.master.gain.linearRampToValueAtTime(1, t + 2); }
     if (name === 'near') { this._loop('near', this.gNear); this._loop('near', this.door, .93); }
+    if (name === 'leaves') this._loop(name, this.gLeaves); if (name === 'reeds') this._loop(name, this.gReeds); if (name === 'river') this._loop(name, this.gWater);
     if (name === 'drops') this._loop('drops', this.gDrops); if (name === 'wind') this._loop('wind', this.gWind);
     if (name === 'hiss') this.wire.forEach((w, i) => this._loop('hiss', w.f, 1 - i * .13));
     for (const h of this.hums) if (h.name === name) this._loop(name, h.g);
@@ -132,14 +136,22 @@ export class AudioWorld {
     let cov = 0; for (const c of this.canopies) { if (c.y > y + .2 && c.y < y + 2.4) { const d = Math.hypot(c.x - x, c.z - z); if (d < 1.7) cov = Math.max(cov, 1 - ss(.9, 1.7, d)); } }
     const k = .16; E.indoor += (ind - E.indoor) * k; E.alley += (al - E.alley) * k; E.lane += (la - E.lane) * k; E.cover += (cov - E.cover) * k; const nar = Math.max(E.alley, E.lane), I = E.indoor; E.street = (1 - I) * (1 - nar);
     const w = this.world.G?.uWind?.value ?? .4; this.gust = Math.max(0, w - this.wind); this.wind += (clamp(w) - this.wind) * .08; const wd = this.wind; this.rain = .72 + .42 * wd;
-    const r = this.rain; this._to(this.gFar.gain, r * .4 * (1 - .25 * nar), .12); this._to(this.gNear.gain, r * r * .62 * (1 - .5 * nar) * (1 - .8 * I) * (1 - .25 * E.cover), .12); this._to(this.gDrops.gain, 1.35 * r * (1 - .35 * nar) * (1 - I) ** 2 * (1 - .92 * E.cover), .1);
+    const r = this.rain; this._to(this.gFar.gain, r * .4 * (1 - .25 * nar), .12); this._to(this.gNear.gain, r * r * .62 * (1 - .5 * nar) * (1 - .8 * I) * (1 - .25 * E.cover), .12); this._to(this.gDrops.gain, 1.35 * r * (1 - .35 * nar) * (1 - I) ** 2 * (1 - .92 * E.cover) * (1 - .6 * this.field.forest), .1); this._field(x, y, z, I, wd, r, t);
     this._to(this.gWind.gain, (.09 + .8 * wd * wd) * (1 - .45 * I) * (1 + .3 * nar), .25);
     this._to(this.roof.frequency, 18000 * Math.pow(480 / 18000, I) * Math.pow(.2, nar * (1 - I)) * Math.pow(.62, E.cover), .1); this._to(this.wide.gain, (1 - nar * .8) * (1 - .42 * I), .12); this._to(this.narrow.gain, nar * .85 * (1 - I), .12);
     if (room) this._place(this.doorPan, ...this._room.door); this._to(this.door.gain, room ? ss(.6, 3, dep) * r * .34 : 0, .15);
-    this._to(this.conv[0].send.gain, .95 * E.street, .15); this._to(this.conv[1].send.gain, 1.15 * nar * (1 - I), .15); this._to(this.conv[2].send.gain, 1.1 * I, .15); this._to(this.stepSend.gain, .22 + .5 * I + .3 * nar, .2);
+    this._to(this.conv[0].send.gain, .95 * E.street * (1 - .82 * this.field.out), .15); this._to(this.conv[1].send.gain, 1.15 * nar * (1 - I), .15); this._to(this.conv[2].send.gain, 1.1 * I, .15); this._to(this.stepSend.gain, .22 + .5 * I + .3 * nar, .2);
     // 전선: 바람이 세질수록 음이 올라가고 커진다
     if (this.tPole === undefined || t > this.tPole) { this.tPole = t + 1; let b = 1e9, p = null; for (const q of this.poles) { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < b) { b = d; p = q; } } if (p && p !== this.pole) { this.pole = p; this._place(this.wirePan, p[0], 8.2, p[1]); } }
     const ph = t * .9, wv = ss(.3, .95, wd) * (1 - .8 * I); this.wire.forEach((q, i) => { this._to(q.f.frequency, (i ? 610 : 395) * (.75 + .75 * wd) * (1 + .03 * Math.sin(ph * (1 + i * .7)) + .02 * Math.sin(ph * 3.1 + i)), .2); this._to(q.g.gain, wv * (i ? .55 : .9) * (.6 + .4 * Math.sin(ph * .43 + i * 2)), .3); });
+  }
+  /* 읍내 밖: 피복 지도와 물길에서 들판의 소리를 정한다 */
+  _field(x, y, z, I, wd, r, t) {
+    const R = this.world.region, F = this.field; if (!R) return; const c = inTown(x, z) ? null : R.cover(x, z), k = .08, reedy = c ? c.grass * (c.kind > .27 ? 1 : .35) : 0;
+    F.out += ((c ? 1 : 0) - F.out) * k; F.forest += ((c ? ss(.3, .7, c.forest) : 0) - F.forest) * k; F.reeds += (reedy - F.reeds) * k; const o = (1 - I) * (1 - .6 * this.env.alley);
+    this._to(this.gLeaves.gain, F.forest * r * .8 * o, .3); this._to(this.gReeds.gain, F.reeds * (.10 + 1.0 * wd * wd) * o, .25);
+    if (t > (this.tWater ?? 0)) { this.tWater = t + .5; let b = 1e9, q = null, g = 0; const near = (L, gain, yf) => { for (let i = 1; i < L.length; i++) { const a = L[i - 1], e = L[i], ex = e[0] - a[0], ez = e[1] - a[1], u = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)), px = a[0] + u * ex, pz = a[1] + u * ez, d = Math.hypot(px - x, pz - z) / gain; if (d < b) { b = d; q = [px, yf(a), pz]; g = gain; } } }; near(R.river, 1, () => R.water.river); near(R.stream, .4, (p) => p[2]); this.waterG = q && b < 160 ? .75 * g : 0; if (q) this._place(this.waterPan, ...q); }
+    this._to(this.gWater.gain, (this.waterG ?? 0) * (1 - .7 * I), .5);
   }
   /* 한 번에 몇 개씩만 차폐를 갱신 */
   _occlude() {
