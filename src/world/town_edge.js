@@ -5,8 +5,9 @@ import { atlases, C } from './town_edge_atlas.js';
 import { parts, HP, PI } from './town_edge_parts.js';
 import { big } from './town_edge_big.js';
 import { inTown, TOWN } from '../region/region.js';
-import { buildRoads } from '../region/roads.js';
+import { roadCells, roadMeshes } from '../region/roads.js';
 import { parked } from './vehicles.js';
+import { vineArt } from './vine.js';
 /* 이면도로 [x0,z0,x1,z1,폭,재질,구역]. 구역: b 구도심 뒷블록, o 바깥 주거지, n 산자락, f 앞길 없음(건물 안 붙임) */
 const STREETS = [
   [-66, -118, -66, 146, 5, 'asphalt', 'b'], [66, -118, 66, 146, 5, 'asphalt', 'b'], [-104, -118, -104, 146, 4, 'concrete', 'b'], [104, -118, 104, 146, 4, 'concrete', 'b'], [-40, 52, -40, 146, 3.4, 'concrete', 'b'], [40, 52, 40, 146, 3.4, 'concrete', 'b'],
@@ -24,7 +25,7 @@ class Occ {
   pt(x, z, m = 0) { return this.L.some(b => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.ux + dz * b.uz) < b.w + m && Math.abs(dx * b.vx + dz * b.vz) < b.d + m; }); }
 }
 export async function build(ctx) {
-  const { layout: L, region: R, rng, builder } = ctx; await atlases(ctx); const g0 = rng(60606);
+  const { layout: L, region: R, rng, builder } = ctx; await atlases(ctx); vineArt(ctx.mats); const g0 = rng(60606);
   const F = seeded(builder('far', { range: 1400, cell: 320 }), 11), M = seeded(builder('mid', { range: 75, cell: 100 }), 12), N = seeded(builder('near', { range: 36, cell: 60 }), 13);
   // 재질 수가 곧 드로콜: 작은 소품은 비슷한 재질로 모은다
   const alias = { cable: ['metal', 0x1c1c1c], paint: ['metal'], brick: ['concrete', 0x9a5a48] }; for (const b of [M, N]) { const f = b.raw; b.raw = (m, P, Q, U, I, o = {}, c) => { const a = alias[m]; f(a ? a[0] : m, P, Q, U, I, a?.[1] ? { ...o, color: a[1], wear: m === 'cable' ? 0 : o.wear } : m === 'paint' ? { ...o, wear: Math.min(.12, o.wear ?? .1) } : o, c); }; }
@@ -109,7 +110,7 @@ export async function build(ctx) {
   let lots = 0; for (let i = 0; i < 900; i++) { const w = g.range(5, 12), d = g.range(5, 12), x = g.range(-138, 138), z = g.range(-124, 138); if (Math.abs(x) < 24 && Math.abs(z) < 112 && z < 50 || O.hit(x, z, w, d)) continue; O.add(x, z, w, d); lots++; pave(x - w / 2, z, x + w / 2, z, d, 'dirt', { free: 1, y: .15 }); for (let k = 0; k < w * d * .25; k++) A.weed(g, x + g.range(-w, w) / 2, .14, z + g.range(-d, d) / 2, g.chance(.35) ? g.range(.6, 1.4) : g.range(.2, .5)); if (g.chance(.4)) A.tree(g, x, .14, z, g.range(4, 7)); if (g.chance(.6)) A.junk(g, x + 1, .15, z + 1); }
   // 텃밭 이랑
   for (let i = 0; i < 400 && yards.length < 22; i++) { const x = g.range(-300, 296), z = g.range(-110, 208), w = g.range(9, 14), d = g.range(8, 13); if (inTown(x, z, 4) || Math.abs(H(x, z)) > .4 || road(x, z, 8) || O.hit(x, z, w + 1, d + 1)) continue; O.add(x, z, w, d); yards.push(1); clear.push([x, z, w, d, 0]); const y = H(x, z), n = Math.floor(d / 1.1); for (let k = 0; k < n; k++) { const zz = z - d / 2 + (k + .5) * 1.1; F.quad('concrete', [x - w / 2, y - .02, zz + .52], [x + w / 2, y - .02, zz + .52], [x + w / 2, y + .2, zz], [x - w / 2, y + .2, zz], { wear: .6, color: 0x7d6c50, gi: false }); F.quad('concrete', [x + w / 2, y - .02, zz - .52], [x - w / 2, y - .02, zz - .52], [x - w / 2, y + .2, zz], [x + w / 2, y + .2, zz], { wear: .6, color: 0x7d6c50, gi: false }); for (const s of [-1, 1]) F.raw('concrete', [x + s * w / 2, y - .02, zz + .52 * s, x + s * w / 2, y - .02, zz - .52 * s, x + s * w / 2, y + .2, zz], [s, 0, 0, s, 0, 0, s, 0, 0], [0, 0, 1, 0, .5, .3], [0, 1, 2], { wear: .6, color: 0x7d6c50, gi: false }); for (let e = 0; e < w * 1.2; e++) if (g.chance(.6)) A.weed(g, x + g.range(-w, w) / 2, y + .15, zz + g.range(-.1, .1), g.range(.25, .7)); } for (let k = 0; k < 6; k++) M.cyl('metal', [x - w / 2 + k * w / 5, y, z - d / 2], [x - w / 2 + k * w / 5, y + 1.4, z - d / 2], .02, .02, 4, { color: 0x7a5a45, wear: 1, gi: false, caps: false }); }
-  mask(R, clear); const rd = buildRoads(ctx.scene, { roads: paths, farm: [], roadsAt: () => [], height: H }, ctx.mats); console.log('[t] town_edge paving', rd.meshes.length, rd.meshes.reduce((a, m) => a + (m.geometry.index ?? m.geometry.attributes.position).count / 3, 0)); ctx.cullers.push((p, far) => { for (const m of rd.meshes) { const q = m.geometry.boundingSphere; m.visible = q.center.distanceTo(p) - q.radius < Math.min(420 + Math.max(0, p.y) * 12, far); } });
+  mask(R, clear); ctx.mount('town_paving', roadCells({ roads: paths, farm: [], roadsAt: () => [], height: H }));
   console.log('[t] town_edge', JSON.stringify({ ...count, lots, gardens: yards.length, trisF: F.tris.n | 0, trisM: M.tris.n | 0, trisN: N.tris.n | 0 }));
 }
 /* 건물·포장 자리에서 풀과 숲 피복을 지운다(실행 중 메모리의 지도만. 파일은 그대로). 지형 색도 맨흙으로 바뀐다 */
@@ -118,3 +119,4 @@ function mask(R, rects) {
   for (const [x, z, w, d, ry] of rects) { q.save(); q.translate((x - R.D.origin) * k + .5, (z - R.D.origin) * k + .5); q.rotate(-ry); q.fillRect(-w / 2 * k, -d / 2 * k, w * k, d * k); q.restore(); const c = Math.cos(ry), s = Math.sin(ry); for (let a = -w / 2; a <= w / 2; a += 1) for (let b = -d / 2; b <= d / 2; b += 1) { const i = Math.round((x + a * c + b * s - R.D.origin) * k), j = Math.round((z - a * s + b * c - R.D.origin) * k), e = (j * n + i) * 4; R.C1[e] = 0; R.C1[e + 1] = 0; } }
   R.tex.c1.image = cv; R.tex.c1.needsUpdate = true;
 }
+export function mountPaving(ctx, cells) { const rd = roadMeshes(ctx.scene, ctx.mats, cells); ctx.cullers.push((p, far) => { for (const m of rd.meshes) { const q = m.geometry.boundingSphere; m.visible = q.center.distanceTo(p) - q.radius < Math.min(420 + Math.max(0, p.y) * 12, far); } }); }

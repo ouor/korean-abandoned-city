@@ -59,8 +59,11 @@ export class White {
   add(fn, nu, nv, o) { const k = this.P.length / 3; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, p = fn(u, v); this.P.push(...p); this.U.push(u * o.w, v * o.l); this.A.push(typeof o.op === 'function' ? o.op(u, v) : o.op, o.sp ?? 1.5, o.blob ? 1 : 0); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = k + j * (nu + 1) + i; this.I.push(a, a + 1, a + nu + 2, a, a + nu + 2, a + nu + 1); } }
   fall(x, y0, y1, z, w, o = {}) { const L = y0 - y1, d = o.d || [0, 0]; for (const [cx, cz] of [[1, 0], [0, 1]]) this.add((u, v) => { const s = (u - .5) * w * (1 + .7 * v), t = Math.sqrt(v); return [x + cx * s + d[0] * t, y0 - L * v, z + cz * s + d[1] * t]; }, 2, 8, { w: w * 2, l: L * .5, sp: o.sp ?? 5, op: (u, v) => (o.op ?? .7) * (1 - .35 * v) }); }
   foam(x, y, z, rx, rz, op = .7, o = {}) { this.add((u, v) => { const a = u * 2 * PI; return [x + Math.cos(a) * rx * v, y, z + Math.sin(a) * rz * v]; }, 16, 4, { w: 1, l: 1, op: (u, v) => op * (1 - v) ** .7, sp: o.sp ?? .3, blob: 1 }); }
-  build() {
-    if (!this.P.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2)); g.setAttribute('aA', new THREE.Float32BufferAttribute(this.A, 3)); g.setIndex(this.I); g.computeBoundingSphere();
+  build() { if (this.P.length) this.ctx.mount('white', { name: this.name, range: this.range, P: Float32Array.from(this.P), U: Float32Array.from(this.U), A: Float32Array.from(this.A), I: Uint32Array.from(this.I) }); }
+}
+/* 화면 쪽 설치(world/mounts.js) */
+export function mountWhite(ctx, d) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(d.U, 2)); g.setAttribute('aA', new THREE.BufferAttribute(d.A, 3)); g.setIndex(new THREE.BufferAttribute(d.I, 1)); g.computeBoundingSphere();
     const m = new THREE.ShaderMaterial({ name: 'whitewater', glslVersion: THREE.GLSL3, uniforms: { ...G }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       vertexShader: 'in vec3 aA; out vec3 vP,vA; out vec2 vUv; void main(){ vP=position; vUv=uv; vA=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: /* glsl */`
 precision highp float; precision highp sampler3D; in vec3 vP,vA; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
@@ -71,8 +74,7 @@ void main(){ if(uPlanar>.5) discard; float t=uTime*vA.y; float n;
  else { vec2 p=vUv; float wob=texture(tNoise,p*.13).g; n=texture(tNoise,vec2(p.x*.55+wob*.3,p.y*.09-t*.09)).r*.5+texture(tNoise,vec2(p.x*1.9,p.y*.22-t*.22)).g*.35+texture(tNoise,vec2(p.x*5.3,p.y*.7-t*.7)).r*.25; }
  float th=mix(.86,.30,sat(vA.x)); float a=smoothstep(th,th+.28,n)*smoothstep(0.,.12,vA.x)*.92; if(a<.01) discard;
  vec4 lp; vec3 E=giE(vP,vec3(0,1,0),lp); vec3 col=applyFog(E/PI*vec3(.44,.47,.46)*(.55+.75*n),vP); o0=vec4(col*a,a); o1=vec4(0.); }` });
-    const q = new THREE.Mesh(g, m); q.name = this.name; q.renderOrder = 11; q.matrixAutoUpdate = false; this.ctx.scene.add(q); const s = g.boundingSphere; this.ctx.cullers.push((p) => { q.visible = s.center.distanceTo(p) - s.radius < this.range; });
-  }
+    const q = new THREE.Mesh(g, m); q.name = d.name; q.renderOrder = 11; q.matrixAutoUpdate = false; ctx.scene.add(q); const s = g.boundingSphere; ctx.cullers.push((p) => { q.visible = s.center.distanceTo(p) - s.radius < d.range; });
 }
 const V = (p) => p.isVector3 ? p.clone() : new THREE.Vector3(...p);
 export function tools(ctx, b) {

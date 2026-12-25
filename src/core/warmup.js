@@ -7,5 +7,5 @@ export function makeWarmup(renderer, scene, camera, target) {
   for (const pass of [near, far]) for (const o of all) { if (seen.has(o.material) || (pass === near && !shown(o))) continue; if (o.isInstancedMesh && !o.count) continue; seen.add(o.material); pass.push(o); }
   const one = (o) => { const v = o.visible, f = o.frustumCulled, a = renderer.autoClear, kids = o.children; o.visible = true; o.frustumCulled = false; o.children = []; renderer.autoClear = false; renderer.setRenderTarget(target); renderer.render(o, camera); renderer.setRenderTarget(null); renderer.autoClear = a; o.visible = v; o.frustumCulled = f; o.children = kids; };
   const gl = renderer.getContext(), px = new Uint8Array(4), flush = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // 진행 막대가 실제 진척을 따라가게 한다
-  return { near, far, one, flush };
+  return { near, far, one, flush, isNew: (o) => !seen.has(o.material) && !!seen.add(o.material) };
 }

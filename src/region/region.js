@@ -25,8 +25,8 @@ export const rank = (e) => (PRI[e.kind] ?? 9) + (e.name === 'farm' ? 1.5 + e.f *
 const LOW = new Set(['farm', 'dirt', 'local']); // 들길끼리는 높이 차가 커도 경사로로 이어진다
 export const meet = (L, y, me) => { let jn = -30, hi = -30, q = null; for (const r of L) { if (r.kind === 'rail' || r.kind === 'trail' || (r.name === me.name && r.f === me.f) || Math.abs(r.y - y) > (LOW.has(r.kind) && LOW.has(me.kind) ? 1.7 : .9)) continue; const v = r.over > 0 ? Math.min(-r.over, r.hw - Math.abs(r.side)) : r.hw - Math.abs(r.side); if (v > jn) jn = v; if (rank(r) < rank(me) && v > hi) { hi = v; q = r; } } return { jn, hi, q }; };
 export const snapW = (hi) => { const w = Math.min(1, Math.max(0, (hi + 4) / 4)); return w * w * (3 - 2 * w); };
-export async function loadRegion() {
-  const base = import.meta.env.BASE_URL + 'region/'; const img = async (n) => { const b = await (await fetch(base + n)).blob(); return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
+export async function loadRegion(base = import.meta.env.BASE_URL + 'region/') {
+  const img = async (n) => { const b = await (await fetch(base + n)).blob(); return createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
   const [D, hb, c1, c2] = await Promise.all([fetch(base + 'region.json').then(r => r.json()), fetch(base + 'height.bin').then(r => r.arrayBuffer()), img('cover.png'), img('cover2.png')]);
   const N = D.res, u = new Uint16Array(hb), H = new Float32Array(N * N), k = (D.hi - D.lo) / 65535; for (let i = 0; i < u.length; i++) H[i] = u[i] * k + D.lo;
   const th = new THREE.DataTexture(H, N, N, THREE.RedFormat, THREE.FloatType); th.needsUpdate = true; const tx = (b) => { const t = new THREE.Texture(b); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; };
@@ -37,13 +37,27 @@ export class Region {
   constructor(D, H, tex, C1, C2) { this.D = D; this.H = H; this.tex = tex; this.C1 = C1; this.C2 = C2; this.N = D.res; this.water = D.water; this.roads = D.roads; this.plots = D.plots; this.farm = D.farm; this.pads = D.pads; this.dam = D.dam; this.stream = D.stream; this.river = D.river; this.decks = []; this.hash = new Map(); this._index(); }
   /* 지형 높이(도로·다리 제외). 읍내 바탕판 안에서는 -0.6 이므로 ground()를 쓸 것 */
   height(x, z) { const N = this.N, fx = Math.min(N - 1.001, Math.max(0, (x - this.D.origin) / this.D.cell)), fz = Math.min(N - 1.001, Math.max(0, (z - this.D.origin) / this.D.cell)), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, H = this.H, q = j * N + i; return lerp(lerp(H[q], H[q + 1], a), lerp(H[q + N], H[q + N + 1], a), b); }
-  /* 바닥판·포장이 덮은 자리의 풀을 지운다. 배치가 끝난 뒤, 메시로 바꾸기 전에 한 번 부른다. 판을 새로 놓아도 따로 할 일이 없다 */
-  clearUnder(builders) {
-    const N = this.N, S = this.D.cell, O = this.D.origin, t = this.tex.c1; let c = t.image; if (!c.getContext) { c = new OffscreenCanvas(N, N); c.getContext('2d', { willReadFrequently: true }).drawImage(t.image, 0, 0); } const g = c.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, N, N), C = im.data, M = .85;
+  /* 바닥판·포장이 덮은 칸을 Z 에 표시한다. 별도 스레드에서도 돈다 */
+  covered(builders, Z = new Uint8Array(this.N * this.N)) {
+    const N = this.N, S = this.D.cell, O = this.D.origin, M = .85;
     for (const B of builders) for (const b of B.buckets.values()) { if (/cable|glass|weed|veg|leaf|decal|puddle|water/.test(b.key)) continue; const P = b.pos.a, I = b.idx.a, Q = b.nrm.a; for (let i = 0; i < b.idx.n; i += 3) { const a = I[i], e = I[i + 1], f = I[i + 2]; if (Q[a * 4 + 1] < 106 || Q[e * 4 + 1] < 106) continue; const x0 = P[a * 3], y0 = P[a * 3 + 1], z0 = P[a * 3 + 2], x1 = P[e * 3], z1 = P[e * 3 + 2], x2 = P[f * 3], z2 = P[f * 3 + 2], ar = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0); if (Math.abs(ar) < .5) continue;
       if (inTown(x0, z0, -4) || y0 - this.height(x0, z0) > 3) continue; const sg = Math.sign(ar), E = [[x0, z0, x1, z1], [x1, z1, x2, z2], [x2, z2, x0, z0]].map(([p, q, r, s]) => { const l = Math.hypot(r - p, s - q) || 1; return [p, q, (r - p) / l * sg, (s - q) / l * sg]; }), y1 = P[e * 3 + 1], y2 = P[f * 3 + 1];
-      for (let j = Math.ceil((Math.min(z0, z1, z2) - M - O) / S); j <= (Math.max(z0, z1, z2) + M - O) / S; j++) for (let k = Math.ceil((Math.min(x0, x1, x2) - M - O) / S); k <= (Math.max(x0, x1, x2) + M - O) / S; k++) { const x = k * S + O, z = j * S + O; let ok = true; for (const [p, q, u, v] of E) if (u * (z - q) - v * (x - p) < -M) { ok = false; break; } if (!ok || k < 0 || j < 0 || k >= N || j >= N) continue; const w1 = ((x - x0) * (z2 - z0) - (x2 - x0) * (z - z0)) / ar, w2 = ((x1 - x0) * (z - z0) - (x - x0) * (z1 - z0)) / ar, h = y0 + (y1 - y0) * w1 + (y2 - y0) * w2 - this.H[j * N + k]; if (h > -.05 && h < .6) C[(j * N + k) * 4] = 0; } } }
-    g.putImageData(im, 0, 0); t.image = c; t.needsUpdate = true; this.C1 = C;
+      for (let j = Math.ceil((Math.min(z0, z1, z2) - M - O) / S); j <= (Math.max(z0, z1, z2) + M - O) / S; j++) for (let k = Math.ceil((Math.min(x0, x1, x2) - M - O) / S); k <= (Math.max(x0, x1, x2) + M - O) / S; k++) { const x = k * S + O, z = j * S + O; let ok = true; for (const [p, q, u, v] of E) if (u * (z - q) - v * (x - p) < -M) { ok = false; break; } if (!ok || k < 0 || j < 0 || k >= N || j >= N) continue; const w1 = ((x - x0) * (z2 - z0) - (x2 - x0) * (z - z0)) / ar, w2 = ((x1 - x0) * (z - z0) - (x - x0) * (z1 - z0)) / ar, h = y0 + (y1 - y0) * w1 + (y2 - y0) * w2 - this.H[j * N + k]; if (h > -.05 && h < .6) Z[j * N + k] = 1; } } }
+    return Z;
+  }
+  /* 피복 지도의 그림을 그릴 수 있는 캔버스로 바꾸어 돌려준다 */
+  coverCanvas() { const N = this.N, t = this.tex.c1; let c = t.image; if (!c.getContext) { c = new OffscreenCanvas(N, N); c.getContext('2d', { willReadFrequently: true }).drawImage(t.image, 0, 0); t.image = c; } return c.getContext('2d', { willReadFrequently: true }); }
+  /* 바닥판·포장이 덮은 자리의 풀을 지운다. 배치가 끝난 뒤, 메시로 바꾸기 전에 한 번 부른다. 판을 새로 놓아도 따로 할 일이 없다 */
+  clearUnder(builders) {
+    const N = this.N, g = this.coverCanvas(), im = g.getImageData(0, 0, N, N), C = im.data, Z = this.covered(builders); for (let q = 0; q < Z.length; q++) if (Z[q]) C[q * 4] = 0;
+    g.putImageData(im, 0, 0); this.tex.c1.needsUpdate = true; this.C1 = C;
+  }
+  /* 별도 스레드가 바꾼 피복(칸 번호, 풀, 숲)을 합친다. 이미 올라간 텍스처는 바뀐 네모만 다시 올린다 */
+  patchCover(d, renderer) {
+    const N = this.N, C = this.C1, n = d.i.length; if (!n) return; let x0 = N, x1 = 0, z0 = N, z1 = 0; for (let k = 0; k < n; k++) { const q = d.i[k], x = q % N, z = q / N | 0; C[q * 4] = Math.min(C[q * 4], d.r[k]); C[q * 4 + 1] = Math.min(C[q * 4 + 1], d.g[k]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const w = x1 - x0 + 1, h = z1 - z0 + 1, D = new Uint8ClampedArray(w * h * 4); for (let z = 0; z < h; z++) D.set(C.subarray(((z + z0) * N + x0) * 4, ((z + z0) * N + x1 + 1) * 4), z * w * 4);
+    const t = this.tex.c1; if (!renderer || !renderer.properties.get(t).__webglTexture || renderer.properties.get(t).__version !== t.version) { this.coverCanvas().putImageData(new ImageData(D, w, h), x0, z0); t.needsUpdate = true; return; }
+    const src = new THREE.DataTexture(new Uint8Array(D.buffer), w, h); src.needsUpdate = true; renderer.copyTextureToTexture(src, t, null, new THREE.Vector2(x0, z0)); src.dispose();
   }
   normal(x, z, e = 2) { const n = new THREE.Vector3(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)); return n.normalize(); }
   /* 피복: grass 풀 밀도, forest 숲 밀도, wet 습지, kind(.15 잡풀 .4 억새 .65 갈대 .9 마른풀), open 하늘 열림, bare 맨땅 — 모두 0..1 */

@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b=p.chromium.launch_persistent_context(tempfile.gettempdir()+'/kac-region-'+mode+ang,channel='chromium',headless=True,viewport={'width':1920,'height':1080} if mode=='fps' else {'width':320,'height':180},args=['--use-angle='+ang,'--enable-gpu','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'])
     pg=b.new_page(); pg.set_default_timeout(90000); pg.add_init_script("Element.prototype.requestPointerLock=function(){return Promise.resolve()};"); pg.on('console',lambda m: err.append(m.text[:200]) if m.type=='error' or '합성음' in m.text else None); pg.on('pageerror',lambda e:err.append('PE '+str(e)[:200])); t=time.time()
     pg.add_init_script("(()=>{const C=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d,...a){if(d instanceof AudioDestinationNode){const n=this.context.createAnalyser();n.fftSize=16384;window.__an=n;C.call(this,n)}return C.call(this,d,...a)}})()")
-    pg.goto(f'http://localhost:{port[0]}/'); pg.wait_for_selector('#go:not([hidden])'); print('load %.1f'%(time.time()-t),flush=True)
+    pg.goto(f'http://localhost:{port[0]}/'); pg.wait_for_selector('#go:not([hidden])'); print('load %.1f'%(time.time()-t),flush=True); pg.evaluate('__app.all')
     if mode=='walk':
         for k,v in json.loads(pg.evaluate(WALK.replace('ROUTES;',ROUTES))).items(): print('OK ' if v['ok'] else '막힘',k,{a:c for a,c in v.items() if a!='ok'})
     else:

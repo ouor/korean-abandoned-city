@@ -1,4 +1,4 @@
-import { A, TEXT, drawAtlas, drawFilm, tractor, tiller, planter, sackPile, bale, scarecrow, sign, trays, bottles, greenhouse, stubble } from './farmland_parts.js';
+import { A, TEXT, drawAtlas, drawFilm, tractor, tiller, planter, sackPile, bale, scarecrow, sign, trays, bottles, greenhouse } from './farmland_parts.js';
 import { kit, lerp } from './props_kit.js';
 /* 들: 용수로·논두렁·전신주·양수장·밭·비닐하우스. 전부 region.plots / region.farm 에서 자리를 얻는다. */
 const PI = Math.PI;
@@ -109,6 +109,6 @@ export async function build(ctx) {
   for (const [x, z] of [[-150, 480], [-96, 448], [72, 648], [508, 640], [180, 700], [152, 520], [430, 545], [62, 520]]) { M.push({ x, y: H(x, z), z, ry: r() * 6 }); scarecrow(M, r); M.pop(); }
   for (const [x, z, n, k] of [[-125, 465.6, 11, 0], [23.6, 484.8, 9, 1], [128, 505.4, 7, 0], [469, 516, 12, 2], [84, 644, 8, 0], [-7.4, 466.4, 9, 1]]) { M.push({ x, y: H(x, z), z, ry: r() * 6 }); sackPile(M, r, n, k); M.pop(); N.push({ x: x + 1.2, y: H(x + 1.2, z + .8) + .01, z: z + .8 }); bottles(N, r, 7, G); N.pop(); }
   for (const [x, z] of [[-124.6, 467.6], [132, 485.9], [473, 522], [88, 646.6]]) { M.push({ x, y: H(x, z), z, ry: r() * 3 }); trays(M, r, 14); M.push({ x: .68, z: .05 }); trays(M, r, 9); M.pop(); M.push({ x: .3, z: .5, rx: .1, ry: .7 }); trays(M, r, 3); M.pop(); M.pop(); }
-  stubble(ctx, R.plots.filter(p => p.type === 'flood'));
+  ctx.mount('stubble', R.plots.filter(p => p.type === 'flood'));
   if (location.search.includes('shot')) { const n = (b) => [...b.buckets.values()].reduce((s, q) => s + q.idx.n / 3, 0) | 0; console.log('[t] farm tris', n(F), n(M), n(N), 'houses', gi); }
 }

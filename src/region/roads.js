@@ -3,8 +3,10 @@ import { COMMON, G } from '../core/glsl.js';
 import { SURF } from '../core/materials.js'; import { meet, snapW } from './region.js';
 /* 광역 도로면. 종류: 0 옛 국도 1 고속도로 2 연결로 3 군도 4 콘크리트 농로 5 흙길 6 제방길 */
 const KID = { old2: 0, exp: 1, ramp: 2, local: 3, farm: 4, dirt: 5, levee: 6 }, LIFT = { old2: .02, exp: .03, ramp: .012, local: .015, farm: .006, dirt: 0, levee: .003 };
-export function buildRoads(scene, region, mats) {
-  const cells = new Map(), T = mats.tex; const put = (x, z) => { const k = Math.floor(x / 160) + '|' + Math.floor(z / 160); let c = cells.get(k); if (!c) cells.set(k, c = { P: [], N: [], S: [], R: [], I: [] }); return c; };
+export const buildRoads = (scene, region, mats) => roadMeshes(scene, mats, roadCells(region));
+/* 칸마다 정점 배열을 만든다(화면 장치를 쓰지 않으므로 별도 스레드에서도 돈다) */
+export function roadCells(region) {
+  const cells = new Map(); const put = (x, z) => { const k = Math.floor(x / 160) + '|' + Math.floor(z / 160); let c = cells.get(k); if (!c) cells.set(k, c = { P: [], N: [], S: [], R: [], I: [] }); return c; };
   /* 만나는 길: 위 순위의 길이 노면을 맡고, 아래 순위는 그 안쪽을 비우고 높이를 맞춘다. jn = 다른 길 안쪽으로 들어간 깊이(밖이면 음수).
      셰이더는 두 길의 합집합으로 가장자리를 정하므로 만나는 곳에 흙띠·차선·모서리가 생기지 않는다. 모퉁이는 JR 로 둥글린다(bake.py 와 같은 값) */
   const JR = 5, near = (x, z, y, me) => meet(region.roadsAt(x, z, 7), y, me);
@@ -27,6 +29,10 @@ export function buildRoads(scene, region, mats) {
   };
   for (const [name, r] of Object.entries(region.roads)) if (KID[r.kind] !== undefined) strip(r.p, r.hw, { name, kind: r.kind });
   region.farm.forEach((f, fi) => { const src = f.p ?? [[...f.a, f.y], [...f.b, f.y]], me = { name: 'farm', kind: f.kind, f: fi }; const pts = []; const flush = () => { if (pts.length > 1) strip(pts.splice(0), 1.5, me); pts.length = 0; }; for (let i = 1; i < src.length; i++) { const a = src[i - 1], b = src[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3); for (let k = i > 1 ? 1 : 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = a[2] + (b[2] - a[2]) * t; if (Math.abs(region.height(x, z) - y) > .62 || region.roadsAt(x, z, .3).some(q => q.name !== 'farm' && Math.abs(q.y - y) > .9 && Math.abs(q.y - y) < 2)) { flush(); continue; } pts.push([x, z, y]); } } flush(); });
+  return [...cells.values()].map(c => ({ P: Float32Array.from(c.P), N: Float32Array.from(c.N), S: Float32Array.from(c.S), R: Float32Array.from(c.R), I: Uint32Array.from(c.I) }));
+}
+export function roadMeshes(scene, mats, cells) {
+  const T = mats.tex;
   const U = { ...G, tPlanar: { value: null }, uPlanarOn: { value: 0 }, uVP: { value: new THREE.Matrix4() }, uTaps: { value: 3 }, a0: { value: T.asphalt.a }, b0: { value: T.asphalt.b }, a2: { value: T.concrete.a }, b2: { value: T.concrete.b }, aD: { value: T.dirt.a } };
   const mat = new THREE.ShaderMaterial({ name: 'roads', glslVersion: THREE.GLSL3, uniforms: U, vertexShader: 'in vec3 aS; in vec3 aR; out vec3 vP; out vec3 vS; flat out vec3 vR; void main(){ vP=position; vS=aS; vR=aR; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, side: THREE.DoubleSide, fragmentShader: /* glsl */`
 precision highp float; precision highp sampler3D; in vec3 vP; in vec3 vS; flat in vec3 vR; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
@@ -64,6 +70,6 @@ void main(){ if(uPlanar>.5&&vP.y<uPlaneY+.05) discard; vec3 P=vP,V=normalize(uCa
  float pk=uPlanarOn*smoothstep(.45,.15,abs(P.y-uPlaneY));
  { sp=vec3(0); int n=pk>.01?(pud>.97?1:uTaps):1; for(int i=0;i<n;i++){ vec2 xi=fract(vec2(ign(gl_FragCoord.xy+float(i)*17.13),ign(gl_FragCoord.yx*1.37+float(i)*41.7+9.))); float th2=a*a*xi.x/(1.0001-xi.x*.93); float ct=1./sqrt(1.+th2),st=sqrt(max(0.,1.-ct*ct)); float ph=6.2832*xi.y; vec3 T1=normalize(cross(N,vec3(0,0,1))),T2=cross(N,T1); vec3 H=normalize(N*ct+(T1*cos(ph)+T2*sin(ph))*st); vec3 r=reflect(-V,H); r.y=max(abs(r.y),.012); vec3 L=envSpec(P,Ng,r,rw*.6); if(pk>.01){ vec3 q=P+r*14.; q.y=2.*uPlaneY-q.y; vec4 c=uVP*vec4(q,1.); vec2 uv=c.xy/c.w*vec2(.5,-.5)+.5; vec2 eg=smoothstep(vec2(0.),vec2(.04),uv)*smoothstep(vec2(1.),vec2(.96),uv); float kk=c.w>0.?eg.x*eg.y*pk:0.; L=mix(L,textureLod(tPlanar,clamp(uv,.002,.998),rw*2.2).rgb,kk); } float lm=max(max(L.r,L.g),L.b); sp+=L/(1.+lm*.045); } sp/=float(n); sp/=max(1.-max(max(sp.r,sp.g),sp.b)*.045,.2); }
  vec4 lp; vec3 E=giE(P,Ng,lp),dd=vec3(0),ds=vec3(0); vec3 El=lp.x*uLCol[0]+lp.y*uLCol[1]+lp.z*uLCol[2]+lp.w*uLCol[3]; lampDirect(P,N,V,max(rw,.09),F0,ign(gl_FragCoord.xy),dd,ds); vec3 col=((E+El)/PI+dd)*alb+sp*eF+min(ds,vec3(12.)); col=applyFog(col,P); o0=vec4(col,1.); o1=vec4(N*.5+.5,1.-.85*max(pud,ex*sat(eF.x*2.))); }` });
-  const out = []; for (const c of cells.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(c.N, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(c.S, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(c.R, 3)); g.setIndex(c.I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = 'roads'; m.matrixAutoUpdate = false; m.renderOrder = 2; m.layers.enable(1); m.userData.range = 1500; scene.add(m); out.push(m); }
+  const out = []; for (const c of cells) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(c.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(c.N, 3)); g.setAttribute('aS', new THREE.BufferAttribute(c.S, 3)); g.setAttribute('aR', new THREE.BufferAttribute(c.R, 3)); g.setIndex(new THREE.BufferAttribute(c.I, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.name = 'roads'; m.matrixAutoUpdate = false; m.renderOrder = 2; m.layers.enable(1); m.userData.range = 1500; scene.add(m); out.push(m); }
   return { meshes: out, U };
 }

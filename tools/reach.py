@@ -9,4 +9,4 @@ const near=([x,z])=>{for(let a=-6;a<=6;a++)for(let b=-6;b<=6;b++)if(seen[id(x+a*
 o.indoor={};const I={};for(let k=0;k<W*H;k++)if(seen[k]){const x=X0+(k%W)*S,z=Z0+(k/W|0)*S;if(__app.ctx.indoor?.({x,y:.2,z})){const c=(x<0?'W':'E')+Math.round(z/10)*10;I[c]=(I[c]||0)+1}}o.indoor=I;return JSON.stringify(o)}'''
 with sync_playwright() as p:
     b=p.chromium.launch_persistent_context(tempfile.gettempdir()+'/kac-walk-vulkan',channel='chromium',headless=True,viewport={'width':640,'height':360},args=['--use-angle=vulkan','--enable-gpu','--ignore-gpu-blocklist'])
-    pg=b.new_page(); pg.add_init_script("Element.prototype.requestPointerLock=function(){return Promise.resolve()};"); pg.goto('http://localhost:5199/'); pg.wait_for_selector('#go:not([hidden])',timeout=26000); print(pg.evaluate(JS)); b.close()
+    pg=b.new_page(); pg.add_init_script("Element.prototype.requestPointerLock=function(){return Promise.resolve()};"); pg.goto('http://localhost:5199/'); pg.wait_for_selector('#go:not([hidden])',timeout=26000); pg.evaluate('__app.all'); print(pg.evaluate(JS)); b.close()

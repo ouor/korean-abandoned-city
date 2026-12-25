@@ -77,10 +77,12 @@ export class AudioWorld {
     for (const [x, z] of DRAINS) put('gutter', x, .02, z);
     if (!has('puddle')) for (let z = 30, k = 0; z > -98; z -= 6.5, k++) put('puddle', (k % 2 ? 1 : -1) * (2.1 + (k * .37) % 1), .02, z + (k * 1.7) % 2);
     if (!has('drip')) { const seen = new Set(); for (const d of W.drips || []) { const n = Math.max(1, Math.round(Math.hypot(d.b.x - d.a.x, d.b.z - d.a.z) / 5)); for (let i = 0; i < n; i++) { const t = (i + .5) / n, x = d.a.x + (d.b.x - d.a.x) * t, z = d.a.z + (d.b.z - d.a.z) * t, k = Math.round(x / 2.5) + '|' + Math.round(z / 2.5); if (seen.has(k)) continue; seen.add(k); put('drip', x, gh(x, z), z, .8 + .4 * Math.min(1, d.rate ?? 1)); } } if (!seen.size) for (const l of LOTS) if (l.detail > 1) { const c = Math.cos(l.ry), s = Math.sin(l.ry); put('drip', l.x + c * l.w * .3 + s * .35, .14, l.z - s * l.w * .3 + c * .35); } }
-    this.sources = S; this.signs = signs; this.shutters = shut; this.poles = POLES; this.canopies = S.filter((s) => (s.type === 'metalRoof' || s.type === 'awning') && s.y > 1.9);
+    for (const o of this.sources ?? []) if (o.slot) { const q = S.find((s) => s.type === o.type && s.x === o.x && s.y === o.y && s.z === o.z); if (q) S[S.indexOf(q)] = o; } this.sources = S; this.signs = signs; this.shutters = shut; this.poles = POLES; this.canopies = S.filter((s) => (s.type === 'metalRoof' || s.type === 'awning') && s.y > 1.9);
     // 시야를 막는 큰 덩어리만 차폐에 쓴다
     this.walls = (W.colliders || []).filter((b) => b.max.y - b.min.y > 3 && Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 3).map((b) => [b.min.x + .45, b.min.z + .45, b.max.x - .45, b.max.z - .45]).filter((b) => b[2] > b[0] && b[3] > b[1]);
   }
+  /* 먼 지역이 나중에 만들어지면 소리 자리를 다시 모은다 */
+  refresh() { this._places(); }
   _blocked(x, z) {
     const px = this.pos[0], pz = this.pos[2], dx = x - px, dz = z - pz;
     for (const b of this.walls) { let a = 0, c = 1; if (dx) { const u = (b[0] - px) / dx, v = (b[2] - px) / dx; a = Math.max(a, Math.min(u, v)); c = Math.min(c, Math.max(u, v)); } else if (px < b[0] || px > b[2]) continue; if (dz) { const u = (b[1] - pz) / dz, v = (b[3] - pz) / dz; a = Math.max(a, Math.min(u, v)); c = Math.min(c, Math.max(u, v)); } else if (pz < b[1] || pz > b[3]) continue; if (a < c) return true; }
