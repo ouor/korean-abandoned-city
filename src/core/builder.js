@@ -11,9 +11,10 @@ class Grow {
 class Bucket {
   constructor(key) { this.key = key; this.pos = new Grow(Float32Array, 3072); this.nrm = new Grow(Int8Array, 4096); this.uv = new Grow(Float32Array, 2048); this.col = new Grow(Uint8Array, 4096); this.aux = new Grow(Uint8Array, 4096); this.idx = new Grow(Uint32Array, 4096); this.gi = new Grow(Uint8Array, 2048); this.nv = 0; }
 }
-const CELL = 40;
+
 export class Builder {
-  constructor(name = '') { this.name = name; this.stack = [new THREE.Matrix4()]; this.nm = [new THREE.Matrix3()]; this.buckets = new Map(); this.colliders = []; this.drips = []; this.fills = []; this.emitters = []; this.cast = true; }
+  /* o.range: 이 거리(m)보다 멀면 그리지 않는다. o.cell: 병합 청크 크기 */
+  constructor(name = '', o = {}) { this.name = name; this.range = o.range; this.cell = o.cell ?? 40; this.stack = [new THREE.Matrix4()]; this.nm = [new THREE.Matrix3()]; this.buckets = new Map(); this.colliders = []; this.drips = []; this.fills = []; this.emitters = []; this.cast = true; }
   get m() { return this.stack[this.stack.length - 1]; }
   push(t = {}) {
     let M; if (t.isMatrix4) M = t; else { _e.set(t.rx || 0, t.ry || 0, t.rz || 0, 'YXZ'); _q.setFromEuler(_e); const s = t.s ?? 1; M = _m.compose(_v.set(t.x || 0, t.y || 0, t.z || 0), _q, s.isVector3 ? s : _s.set(s, s, s)); }
@@ -21,7 +22,7 @@ export class Builder {
   }
   pop() { this.stack.pop(); this.nm.pop(); return this; }
   world(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.m); }
-  _b(mat, wx, wz) { const k = mat + '|' + Math.floor(wx / CELL) + '|' + Math.floor(wz / CELL); let b = this.buckets.get(k); if (!b) { b = new Bucket(mat); this.buckets.set(k, b); } return b; }
+  _b(mat, wx, wz) { const k = mat + '|' + Math.floor(wx / this.cell) + '|' + Math.floor(wz / this.cell); let b = this.buckets.get(k); if (!b) { b = new Bucket(mat); this.buckets.set(k, b); } return b; }
   /* 저수준: 정점 배열 추가. P,N: [x,y,z]*n, UV:[u,v]*n, I: 인덱스 */
   raw(mat, P, N, UV, I, o = {}, C = null) {
     const M = this.m, NM = this.nm[this.nm.length - 1], n = P.length / 3; if (!n) return;
@@ -110,7 +111,7 @@ export class Builder {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(b.pos.view(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.nrm.view(), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(b.uv.view(), 2)); g.setAttribute('color', new THREE.BufferAttribute(b.col.view(), 4, true)); g.setAttribute('aux', new THREE.BufferAttribute(b.aux.view(), 4, false));
       g.setIndex(new THREE.BufferAttribute(b.nv < 65536 ? new Uint16Array(b.idx.view()) : b.idx.view(), 1)); g.userData.gi = b.gi.view(); g.computeBoundingSphere(); g.computeBoundingBox();
-      const mat = mats.get(b.key), mesh = new THREE.Mesh(g, mat); mesh.name = this.name + ':' + b.key; mesh.matrixAutoUpdate = false; mesh.userData.key = b.key; if (mat.transparent) mesh.renderOrder = 10; mesh.updateMatrixWorld(); scene.add(mesh); out.push(mesh);
+      const mat = mats.get(b.key), mesh = new THREE.Mesh(g, mat); mesh.name = this.name + ':' + b.key; mesh.matrixAutoUpdate = false; mesh.userData.key = b.key; if (this.range) mesh.userData.range = this.range; if (mat.transparent) mesh.renderOrder = 10; mesh.updateMatrixWorld(); scene.add(mesh); out.push(mesh);
     }
     this.buckets.clear(); this.meshes = out; return out;
   }

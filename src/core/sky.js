@@ -16,5 +16,5 @@ export function bakeRainOcc(renderer, scene, meshes, layout) {
   // CPU 사본(드립·스플래시용)은 필요 없음: 셰이더에서 조회
 }
 export function bakeEnv(renderer, scene, p) {
-  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const cc = new THREE.CubeCamera(.2, 900, rt); cc.position.set(...p); const cam = G.uCam.value.clone(), li = G.uLI.value.clone(); G.uCam.value.set(...p); G.uLI.value.set(0, 0, 0, 0); cc.updateMatrixWorld(); cc.update(renderer, scene); G.uCam.value.copy(cam); G.uLI.value.copy(li); G.tEnv.value = rt.texture; G.uEnvOn.value = 1;
+  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const cc = new THREE.CubeCamera(.2, 900, rt); cc.position.set(...p); G.uPlaneY.value = 0; const cam = G.uCam.value.clone(), li = G.uLI.value.clone(); G.uCam.value.set(...p); G.uLI.value.set(0, 0, 0, 0); cc.updateMatrixWorld(); cc.update(renderer, scene); G.uCam.value.copy(cam); G.uLI.value.copy(li); G.tEnv.value = rt.texture; G.uEnvOn.value = 1;
 }

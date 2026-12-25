@@ -51,7 +51,7 @@ export const SURF = /* glsl */`
 vec3 decN(vec4 b,float s){ vec2 n=(b.xy*2.-1.)*s; return vec3(n,sqrt(max(1.-dot(n,n),.05))); }
 mat3 tbn(vec3 N,vec3 p,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 c=dFdx(uv),d=dFdy(uv); vec3 e=cross(b,N),f=cross(N,a); vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y; float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); return mat3(T*m,B*m,N); }
 vec3 envSpec(vec3 P,vec3 N,vec3 R,float rough){ vec3 r=R; vec3 C=vec3(0.,4.,-30.); vec3 lo=vec3(-6.4,-.5,-90.),hi=vec3(6.4,16.,30.); if(all(greaterThan(P,lo))&&all(lessThan(P,hi))){ vec3 t=max((hi-P)/r,(lo-P)/r); float k=min(min(t.x,t.y),t.z); r=P+r*k-C; }
- vec3 e=uEnvOn>.5?textureLod(tEnv,r*vec3(-1.,1.,1.),rough*5.5).rgb:skyBase(R)*(R.y>0.?1.:.25); return e*sat(skyVis(P,R,N)*3.5)*(1.+uFlash*3.5); }
+ float eR=inR(P); vec3 op=skyBase(R)*mix(.30,1.,smoothstep(-.02-rough*.3,.16+rough*.3,R.y)); vec3 e=uEnvOn>.5&&eR>0.?mix(op,textureLod(tEnv,r*vec3(-1.,1.,1.),rough*5.5).rgb,eR):op; return e*sat(skyVis(P,R,N)*3.5)*(1.+uFlash*3.5); }
 vec4 beads(vec2 uv,float t){ vec4 r=vec4(0); for(int k=0;k<2;k++){ float s=k==0?70.:150.; vec2 g=uv*s,i=floor(g),f=fract(g)-.5; vec2 h=fract(sin(vec2(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3))))*43758.5453); vec2 o=f-(h-.5)*.5; float rad=.12+.26*h.x; float d=length(o); float m=smoothstep(rad,rad*.6,d)*step(.35,h.y); r.xy+=o/rad*m; r.z=max(r.z,m);} return r; }
 `;
 const FS = /* glsl */`
@@ -72,7 +72,7 @@ vec3 room(vec3 P,vec3 N,vec3 V,vec2 uv,out float sheet){
   cov=sat(cov); sheet=cov; return mix(col,cc*.42*(.7+.6*n),cov); }
 #endif
 void main(){
-  if(uPlanar>.5&&vP.y<.03) discard;
+  if(uPlanar>.5&&vP.y<uPlaneY+.03) discard;
   vec3 Ng=normalize(vN); vec3 V=normalize(uCam-vP);
 #ifdef DOUBLE
   if(!gl_FrontFacing) Ng=-Ng;

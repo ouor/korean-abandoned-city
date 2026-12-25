@@ -10,3 +10,8 @@ dl{display:grid;grid-template-columns:auto auto;gap:5px 18px;margin:0;font-size:
 .note{font-size:13px;color:#8c9797;margin:18px 0 0}
 #hud{position:fixed;right:26px;top:20px;font:14px/1.4 Consolas,monospace;color:rgba(235,240,238,.72);text-align:right;text-shadow:0 0 3px rgba(0,0,0,.6);pointer-events:none;white-space:pre}
 #hud[hidden]{display:none}#rec::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#c33;margin-right:7px}#clock{display:block}
+#map{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,11,12,.86);z-index:5}#map[hidden]{display:none}
+#map .sheet{position:relative;height:min(84vh,92vw);aspect-ratio:1}#map img{width:100%;height:100%;display:block;border-radius:3px}
+#map button{position:absolute;transform:translate(-50%,-50%);border:0;background:#12181a;color:#eef2f0;font:700 14px "Nanum Gothic",sans-serif;padding:7px 11px;border-radius:3px;cursor:pointer;white-space:nowrap}#map button:hover{background:#e6ebea;color:#111617}#map button:focus-visible{outline:2px solid #ffb36b;outline-offset:2px}
+#map .me{position:absolute;width:0;height:0;border:8px solid transparent;border-top:0;border-bottom:18px solid #d5442f;filter:drop-shadow(0 0 2px #fff);pointer-events:none}#map p{margin:0;color:#c3cccb;font-size:15px}
+#fade{position:fixed;inset:0;background:#0c0f10;opacity:0;pointer-events:none;transition:opacity .22s;z-index:4}#fade.on{opacity:1}

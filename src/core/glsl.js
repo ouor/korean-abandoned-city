@@ -6,7 +6,7 @@ export const G = {
   uTime: { value: 0 }, uFrame: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(.3, .5, -1).normalize() }, uCam: { value: new THREE.Vector3() }, uSky: { value: 1 }, uWind: { value: 0 },
   tNoise: { value: null }, tSH0: { value: null }, tSH1: { value: null }, tSH2: { value: null }, tVox: { value: null }, tRainOcc: { value: null }, tEnv: { value: null }, uEnvOn: { value: 0 }, uGiOn: { value: 1 },
   uLPos: { value: LIGHTS.map(l => new THREE.Vector4(...l.pos, l.range)) }, uLCol: { value: LIGHTS.map(l => new THREE.Vector3(...l.color).multiplyScalar(l.power)) }, uLI: { value: new THREE.Vector4(1, 1, 1, 1) },
-  uPlanar: { value: 0 }, uFogD: { value: .0066 },
+  uPlanar: { value: 0 }, uPlaneY: { value: 0 }, uRO: { value: new THREE.Vector4(REGION.x0, REGION.z0, REGION.x1 - REGION.x0, REGION.z1 - REGION.z0) }, uFogD: { value: .0066 },
 };
 export const PROBE = { nx: 128, ny: 12, nz: 160, cols: 4, dy: 2 };
 export const VOX = .25;
@@ -14,7 +14,7 @@ const R = REGION, f = (x) => Number(x).toFixed(4);
 export const COMMON = /* glsl */`
 #define PI 3.14159265
 uniform float uTime,uFlash,uSky,uGiOn,uEnvOn,uFogD,uFrame; uniform vec3 uCam,uFlashDir; uniform sampler2D tNoise,tSH0,tSH1,tSH2,tRainOcc; uniform samplerCube tEnv; uniform highp sampler3D tVox;
-uniform vec4 uLPos[4]; uniform vec3 uLCol[4]; uniform vec4 uLI;
+uniform vec4 uRO; uniform float uPlaneY; uniform vec4 uLPos[4]; uniform vec3 uLCol[4]; uniform vec4 uLI;
 const vec3 RMIN=vec3(${f(R.x0)},${f(R.y0)},${f(R.z0)}), RMAX=vec3(${f(R.x1)},${f(R.y1)},${f(R.z1)});
 const vec3 LUMA=vec3(.2126,.7152,.0722);
 float sat(float x){return clamp(x,0.,1.);} vec3 sat3(vec3 x){return clamp(x,0.,1.);}
@@ -32,6 +32,11 @@ vec3 skyFull(vec3 d){
 vec3 fogCol(vec3 d){ return skyBase(vec3(d.x,.10+max(d.y,0.)*.35,d.z))*.92+vec3(.75,.86,1.)*uFlash*(.8+2.2*pow(max(dot(d,uFlashDir),0.),3.)); }
 float fogT(vec3 c,vec3 p){ vec3 v=p-c; float D=length(v), H=34.; float dh=v.y/H; float k=abs(dh)<1e-3?1.:(1.-exp(-dh))/dh; float od=uFogD*exp(-max(c.y,0.)/H)*D*k; od*=1.+.5*smoothstep(20.,110.,D); return exp(-od); }
 
+// ---- 비 노출도 (상공 높이맵: 읍내는 고정, 바깥은 카메라를 따라다닌다). 맵 밖은 완전히 열린 하늘로 본다
+float rainHit(vec2 xz){ vec2 u=(xz-uRO.xy)/uRO.zw; if(any(lessThan(u,vec2(.002)))||any(greaterThan(u,vec2(.998)))) return -50.; return textureLod(tRainOcc,u,0.).r; }
+float inR(vec3 P){ return smoothstep(0.,6.,min(min(P.x-RMIN.x,RMAX.x-P.x),min(P.z-RMIN.z,RMAX.z-P.z))); }
+// 광역의 하늘 가시율: 높이맵 지평선 + 머리 위 덮임(처마·숲지붕·다리 밑)
+float openO(vec3 P,vec3 N){ vec2 b=P.xz+N.xz*.35; float o=0.,j=ign(floor(P.xz*48.))*1.047; for(int i=0;i<6;i++){ float a=float(i)*1.0472+j,r=(i&1)==0?1.1:4.2; float h=rainHit(b+vec2(cos(a),sin(a))*r)-P.y-.12; o+=sat(h/(r*1.15)); } float c=step(P.y+.7,rainHit(b)); return sat(1.-o*.135)*mix(1.,.55,c); }
 // ---- 프로브 GI (YCoCg L1 SH, 아틀라스)
 const vec3 PN=vec3(${f(PROBE.nx)},${f(PROBE.ny)},${f(PROBE.nz)});
 vec2 pAtl(vec2 xz,float y){ return (xz+vec2(mod(y,${f(PROBE.cols)})*PN.x,floor(y/${f(PROBE.cols)})*PN.z))/vec2(${f(PROBE.nx * PROBE.cols)},${f(PROBE.nz * Math.ceil(PROBE.ny / PROBE.cols))}); }
@@ -39,13 +44,11 @@ void probe(vec3 P,out vec4 s0,out vec4 s1,out vec4 s2){ vec3 g=(P-RMIN)/(RMAX-RM
   s0=mix(texture(tSH0,a),texture(tSH0,b),fy); s1=mix(texture(tSH1,a),texture(tSH1,b),fy); s2=mix(texture(tSH2,a),texture(tSH2,b),fy); float w=max(s1.z,1e-3); s0/=w; s1/=w; s2/=w; }
 vec3 ycc(float Y,vec2 c){ float t=Y-c.y; return max(vec3(t+c.x,Y+c.y,t-c.x),0.); }
 // 조사도 E. lamp = 인공광 4개의 간접 조사도
-vec3 giE(vec3 P,vec3 N,out vec4 lamp){ vec3 q=P+N*.62; vec4 a,b,c; probe(q,a,b,c); float edge=smoothstep(0.,6.,min(min(P.x-RMIN.x,RMAX.x-P.x),min(P.z-RMIN.z,RMAX.z-P.z))); float Y=max(a.x+dot(a.yzw,N),a.x*.12);
-  vec3 out0=PI*skyBase(vec3(0,.6,0))*(.42+.38*N.y); vec3 E=mix(out0,ycc(Y,b.xy*(Y/max(a.x,1e-3))),edge*uGiOn); lamp=max(c,0.)*uLI*edge; float fl=1.+max(dot(N,uFlashDir),0.)*2.; return E*1.5*(1.+uFlash*3.2*fl); }
-float skyVis(vec3 P,vec3 R,vec3 N){ vec4 a,b,c; probe(P+N*.5,a,b,c); float Y=a.x+dot(a.yzw,R)*1.1; return max(Y,.02); }
+vec3 giE(vec3 P,vec3 N,out vec4 lamp){ vec3 q=P+N*.62; vec4 a,b,c; probe(q,a,b,c); float edge=inR(P); float Y=max(a.x+dot(a.yzw,N),a.x*.12);
+  vec3 out0=PI*skyBase(vec3(0,.6,0))*(vec3(.46+.40*N.y)+vec3(.062,.052,.036)*(1.-N.y)); if(edge<1.) out0*=openO(P,N); vec3 E=mix(out0,ycc(Y,b.xy*(Y/max(a.x,1e-3))),edge*uGiOn); lamp=max(c,0.)*uLI*edge; float fl=1.+max(dot(N,uFlashDir),0.)*2.; return E*1.5*(1.+uFlash*3.2*fl); }
+float skyVis(vec3 P,vec3 R,vec3 N){ float ed=inR(P); if(ed<=0.) return .285*openO(P,N); vec4 a,b,c; probe(P+N*.5,a,b,c); float Y=a.x+dot(a.yzw,R)*1.1; return max(Y,.02); }
 // ---- 복셀 그림자 광선
 float voxShadow(vec3 a,vec3 b,float j){ vec3 d=b-a; float L=length(d); d/=L; float st=.22, t=.35+j*st; for(int i=0;i<90;i++){ if(t>L-.7) break; vec3 u=(a+d*t-RMIN)/(RMAX-RMIN); if(texture(tVox,u).a>.5) return 0.; t+=st; } return 1.; }
-// ---- 비 노출도 (상공 높이맵)
-float rainHit(vec2 xz){ return texture(tRainOcc,(xz-RMIN.xz)/(RMAX.xz-RMIN.xz)).r; }
 float rainExposure(vec3 P,vec3 N){ vec3 q=P+N*.22; float e=0.; for(int i=0;i<4;i++){ vec2 o=vec2(float(i&1)-.5,float(i>>1)-.5)*.22; e+=smoothstep(-.35,-.05,q.y-rainHit(q.xz+o)); } return e*.25; }
 // 지붕 밑의 공기는 하늘빛을 덜 산란한다 → 실내가 뿌옇지 않게
 float fogLit(vec3 p){ float d=distance(p,uCam); if(d>45.) return 1.; float a=smoothstep(.5,1.2,rainHit(p.xz)-p.y),b=smoothstep(.5,1.2,rainHit(uCam.xz)-abs(uCam.y)); return 1.-.45*a-.47*b; }
