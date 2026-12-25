@@ -90,7 +90,7 @@ def build():
             cred.setdefault(it['id'], [r, set()])[1].add(name)
     json.dump(man, open(OUT/'manifest.json','w'), indent=1)
     L = ['# 소리 출처', '', '모두 [Freesound](https://freesound.org/)의 녹음이다. 잘라 내고, 이어 붙이고, 음량을 맞춰 썼다.', '', '| 쓰인 곳 | 제목 | 올린이 | 라이선스 |', '| --- | --- | --- | --- |'] + [f"| {', '.join(sorted(n))} | [{r['name'].replace('|','/')}]({r['url']}) | {r['user']} | [{'CC0' if 'zero' in r['license'] else 'CC BY'}]({r['license']}) |" for r, n in cred.values()]
-    (ROOT/'docs/소리출처.md').write_text('\n'.join(L)+'\n', encoding='utf8'); print(sum(map(len, man.values())), '개', sum(f.stat().st_size for f in OUT.glob('*.ogg'))//1024, 'KB')
+    (ROOT/'docs/소리출처.md').write_text('\n'.join(L)+'\n', encoding='utf8'); __import__('credits').build(); print(sum(map(len, man.values())), '개', sum(f.stat().st_size for f in OUT.glob('*.ogg'))//1024, 'KB')
 if __name__ == '__main__':
     if sys.argv[1:2] == ['build']: build()
     elif sys.argv[1:2] == ['find']:
