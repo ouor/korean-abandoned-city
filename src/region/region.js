@@ -7,7 +7,7 @@ export const inTown = (x, z, m = 0) => x > TOWN.x0 - m && x < TOWN.x1 + m && z >
 /* 지도에서 바로 이동할 수 있는 지점: x,z,yaw(도, 0=북/-z, 90=서) y(선택: 발밑 높이 힌트) */
 export const SPOTS = [
   { id: 'town', name: '구도심', desc: '옛 국도변 장터에서 자란 중심가', x: 1.1, z: 31, yaw: 2 },
-  { id: 'station', name: '해원역', desc: '노선 이설 뒤 문 닫은 단선 철도역', x: 300, z: 6, yaw: -85 },
+  { id: 'station', name: '해원역', desc: '노선 이설 뒤 문 닫은 단선 철도역', x: 309, z: 3, yaw: -88 },
   { id: 'bridge', name: '해원교와 둔치', desc: '읍내와 들을 잇는 옛 국도 다리', x: 2.4, z: 212, yaw: 176 },
   { id: 'paddy', name: '서들', desc: '1970년대 경지정리한 논, 지금은 묵논', x: -128, z: 462, yaw: 128 },
   { id: 'village', name: '동산마을', desc: '동산 기슭에 기댄 농촌 마을', x: 560, z: 531, yaw: -140 },
@@ -15,7 +15,7 @@ export const SPOTS = [
   { id: 'toll', name: '해원 나들목', desc: '폐쇄된 요금소와 연결로', x: -352, z: 604, yaw: 158 },
   { id: 'lake', name: '해원저수지', desc: '골짜기를 막은 농업용 저수지', x: -632, z: -367, yaw: 38, y: 25 },
   { id: 'forest', name: '고개 숲길', desc: '옛 고갯길에서 전망대로 오르는 산길', x: 30, z: -571, yaw: -70 },
-  { id: 'lookout', name: '팔각정 전망대', desc: '분지 전체가 내려다보이는 능선 끝', x: 196, z: -523, yaw: 170, y: 91 },
+  { id: 'lookout', name: '팔각정 전망대', desc: '분지 전체가 내려다보이는 능선 끝', x: 203.4, z: -514.2, yaw: 168, y: 92.3 },
 ];
 const lerp = (a, b, t) => a + (b - a) * t;
 export async function loadRegion() {

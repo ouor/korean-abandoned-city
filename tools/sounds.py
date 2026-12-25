@@ -10,18 +10,18 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent; CAND = ROOT/'shots/snd'; PICK = ROOT/'tools/sounds.json'; OUT = ROOT/'public/audio'; SR = 48000
 # 이름: (검색어들, 종류 loop|shot, 채널, 목표 음량(loop=RMS, shot=최대값), 길이 범위(초))
 PLAN = {
- 'far': (['steady rain ambience','heavy rain city no thunder'],'loop',2,.1,(25,400)), 'near': (['rain on concrete close','rain pavement'],'loop',2,.1,(15,300)),
- 'drops': (['rain umbrella','rain drops on hood jacket'],'loop',2,.06,(12,300)), 'leaves': (['rain forest leaves','rain on leaves'],'loop',2,.1,(20,400)),
+ 'far': (['steady rain ambience','heavy rain street'],'loop',2,.1,(25,400)), 'near': (['rain concrete','rain pavement'],'loop',2,.1,(15,300)),
+ 'drops': (['rain umbrella','rain drops close'],'loop',2,.06,(12,300)), 'leaves': (['rain forest leaves','rain leaves'],'loop',2,.1,(20,400)),
  'reeds': (['wind reeds','wind dry grass field'],'loop',2,.1,(15,400)), 'river': (['river flowing','stream water flow'],'loop',2,.1,(15,400)),
- 'wind': (['wind howling low','wind open field'],'loop',2,.1,(15,400)), 'metalRoof': (['rain on tin roof','rain corrugated metal'],'loop',1,.1,(12,300)),
- 'shutter': (['rain on metal sheet','rain hitting metal'],'loop',1,.09,(10,300)), 'carRoof': (['rain on car roof'],'loop',1,.1,(12,300)),
- 'awning': (['rain on tent','rain on tarp'],'loop',1,.1,(12,300)), 'glass': (['rain on window'],'loop',1,.07,(12,300)),
+ 'wind': (['wind howling low','wind open field'],'loop',2,.1,(15,400)), 'metalRoof': (['rain tin roof','rain corrugated metal'],'loop',1,.1,(12,300)),
+ 'shutter': (['rain metal','rain hitting metal'],'loop',1,.09,(10,300)), 'carRoof': (['rain car roof', 'rain inside car'],'loop',1,.1,(12,300)),
+ 'awning': (['rain tent','rain tarp'],'loop',1,.1,(12,300)), 'glass': (['rain window glass','rain window'],'loop',1,.07,(12,300)),
  'gutter': (['rain gutter downspout','storm drain water'],'loop',1,.1,(10,300)), 'puddle': (['rain puddle drops'],'loop',1,.07,(8,300)), 'drip': (['water dripping eaves','dripping water rain gutter drip'],'loop',1,.06,(8,200)),
- 'vending': (['vending machine hum','refrigerator hum'],'loop',1,.1,(8,200)), 'humLamp': (['fluorescent light buzz','street lamp hum'],'loop',1,.1,(5,200)),
- 'thunder': (['distant thunder rumble','thunder roll'],'shot',2,.9,(5,40)), 'creak': (['metal sign creak','rusty metal squeak'],'shot',1,.9,(.4,20)),
- 'rattle': (['metal shutter rattle','roller shutter wind'],'shot',1,.9,(.4,20)), 'bang': (['metal bang','metal door slam distant'],'shot',1,.9,(.3,8)), 'zap': (['electric spark','electrical buzz zap'],'shot',1,.9,(.1,5)),
- 'step_asphalt': (['footsteps wet asphalt','footsteps wet pavement'],'shot',1,.9,(3,90)), 'step_puddle': (['footsteps puddle','footsteps water splash'],'shot',1,.9,(3,90)),
- 'step_dirt': (['footsteps mud','footsteps wet grass'],'shot',1,.9,(3,90)), 'step_indoor': (['footsteps debris','footsteps concrete interior gritty'],'shot',1,.9,(3,90)), 'step_wood': (['footsteps wood deck','footsteps wooden bridge'],'shot',1,.9,(3,90)),
+ 'vending': (['vending machine hum','refrigerator hum'],'loop',1,.1,(8,200)), 'humLamp': (['fluorescent light buzz','light hum buzz'],'loop',1,.1,(5,200)),
+ 'thunder': (['distant thunder rumble','thunder roll'],'shot',2,.9,(5,40)), 'creak': (['metal creak wind','rusty metal squeak'],'shot',1,.9,(.4,20)),
+ 'rattle': (['metal rattle wind','shutter rattle'],'shot',1,.9,(.4,20)), 'bang': (['metal bang','metal door slam'],'shot',1,.9,(.3,8)), 'zap': (['electric spark','electrical buzz zap'],'shot',1,.9,(.1,5)),
+ 'step_asphalt': (['footsteps asphalt','footsteps wet pavement'],'shot',1,.9,(3,90)), 'step_puddle': (['footsteps puddle','footsteps water splash'],'shot',1,.9,(3,90)),
+ 'step_dirt': (['footsteps mud','footsteps wet grass'],'shot',1,.9,(3,90)), 'step_indoor': (['footsteps debris','footsteps gravel concrete'],'shot',1,.9,(3,90)), 'step_wood': (['footsteps wood deck','footsteps wooden bridge'],'shot',1,.9,(3,90)),
 }
 def env(name):
     if os.environ.get(name): return os.environ[name]
@@ -41,11 +41,20 @@ def find(name):
     for q in qs:
         for s in api('search/text/', query=q, filter=f'duration:[{a} TO {b}] license:("Creative Commons 0" OR "Attribution")', sort='score', page_size=8, fields='id,name,username,license,url,previews,duration,avg_rating,num_ratings,tags,description')['results']:
             if free(s['license']): seen.setdefault(s['id'], s)
-    rows = []
-    for s in list(seen.values())[:10]:
+    rows = []; top = list(seen.values())[:10]
+    def get(s):
         f = d/f"{s['id']}.ogg"
-        if not f.exists(): urllib.request.urlretrieve(s['previews']['preview-hq-ogg'], f)
-        x = dec(f, 1)[:, 0]; w = x[:len(x)//2400*2400].reshape(-1, 2400); e = np.sqrt((w**2).mean(1)+1e-12); F = np.abs(np.fft.rfft(w*np.hanning(2400)))**2; P = F.mean(0); fr = np.fft.rfftfreq(2400, 1/SR)
+        if not f.exists():
+            for k in range(4):
+                try:
+                    with urllib.request.urlopen(s['previews']['preview-hq-ogg'], timeout=60) as r: b = r.read()
+                    break
+                except OSError:
+                    if k == 3: raise
+            t = f.with_suffix('.part'); t.write_bytes(b); t.replace(f)
+    with ThreadPoolExecutor(3) as ex: list(ex.map(get, top))
+    for s in top:
+        f = d/f"{s['id']}.ogg"; x = dec(f, 1)[:, 0]; w = x[:len(x)//2400*2400].reshape(-1, 2400); e = np.sqrt((w**2).mean(1)+1e-12); F = np.abs(np.fft.rfft(w*np.hanning(2400)))**2; P = F.mean(0); fr = np.fft.rfftfreq(2400, 1/SR)
         rows.append(dict(id=s['id'],name=s['name'],user=s['username'],license=s['license'],url=s['url'],sec=round(s['duration'],1),rate=[round(s['avg_rating'],1),s['num_ratings']],rms=round(float(e.mean()),4),spread_db=round(float(20*np.log10(np.percentile(e,95)/np.percentile(e,5))),1),centroid=int((P*fr).sum()/P.sum()),clip=int((np.abs(x)>.985).sum()),tags=s['tags'][:10],desc=s['description'][:160]))
         subprocess.run(['ffmpeg','-v','error','-y','-i',str(f),'-lavfi','showspectrumpic=s=480x200:legend=0:scale=log',str(d/f"{s['id']}.png")])
     json.dump(rows, open(d/'list.json','w',encoding='utf8'), ensure_ascii=False, indent=1); return name, rows
@@ -64,14 +73,18 @@ def shots(x, n, pre=.012, mx=.8):
     return sorted(out, key=lambda y: abs(np.abs(y).max()-np.median([np.abs(q).max() for q in out])))[:n]
 def enc(y, p): subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac',str(y.shape[1]),'-i','-','-c:a','libvorbis','-q:a','5',str(p)],input=y.astype(np.float32).tobytes(),check=True)
 def build():
-    """sounds.json: {이름: [{id, cut:[시작,끝]?, split:개수?}]}"""
+    """sounds.json: {이름: [{id, cut:[시작,끝]?, split:개수?, max:조각 최대 초?, hp/lp:차단 Hz?}]}"""
     pick = json.load(open(PICK, encoding='utf8')); OUT.mkdir(parents=True, exist_ok=True); man = {}; cred = {}
     for name, items in pick.items():
         qs, kind, ch, lv, _ = PLAN[name]; info = {r['id']: r for r in json.load(open(CAND/name/'list.json', encoding='utf8'))}; man[name] = []
         for it in items:
             r = info[it['id']]; assert free(r['license']), r; x = dec(CAND/name/f"{it['id']}.ogg", ch)
             if 'cut' in it: x = x[int(it['cut'][0]*SR):int(it['cut'][1]*SR)]
-            ys = [loop(x, 24 if ch == 2 else 14)] if kind == 'loop' else shots(x, it['split']) if it.get('split') else [x]
+            if 'hp' in it or 'lp' in it:
+                f = ','.join(f'{q}pass=f={it[k]}' for q, k in (('high','hp'),('low','lp')) if k in it); x = np.frombuffer(subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac',str(ch),'-i','-','-af',f,'-f','f32le','-'],input=x.tobytes(),capture_output=True,check=True).stdout,np.float32).reshape(-1,ch).copy()
+            if kind == 'shot' and not it.get('split'):
+                m = np.abs(x).max(1); on = np.where(m > m.max()*.06)[0]; x = x[max(0,on[0]-480):min(len(x),on[-1]+9600)]; k = min(len(x)//2, SR if len(x) > 4*SR else SR//20); x[-k:] *= np.linspace(1,0,k)[:,None]; x[:96] *= np.linspace(0,1,96)[:,None]
+            ys = [loop(x, 24 if ch == 2 else 14)] if kind == 'loop' else shots(x, it['split'], mx=it.get('max',.8)) if it.get('split') else [x]
             for y in ys:
                 y = y-y.mean(0); pk = np.abs(y).max()+1e-9; y *= min(lv/np.sqrt((y**2).mean()+1e-12), .95/pk) if kind == 'loop' else lv/pk; f = f'{name}_{len(man[name])}.ogg'; enc(y, OUT/f); man[name].append(f)
             cred.setdefault(it['id'], [r, set()])[1].add(name)
@@ -81,6 +94,6 @@ def build():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['build']: build()
     elif sys.argv[1:2] == ['find']:
-        with ThreadPoolExecutor(3) as ex:
-            for n, rows in ex.map(find, sys.argv[2:] or PLAN): print('##', n); [print(' ', r['id'], r['sec'], r['rate'], 'rms', r['rms'], '폭', r['spread_db'], 'Hz', r['centroid'], 'clip', r['clip'], r['license'].split('/')[-3], r['name'][:60]) for r in rows]
+        with ThreadPoolExecutor(2) as ex:
+            for n, rows in ex.map(find, sys.argv[2:] or PLAN): print("##", n, flush=True); [print(' ', r['id'], r['sec'], r['rate'], 'rms', r['rms'], '폭', r['spread_db'], 'Hz', r['centroid'], 'clip', r['clip'], r['license'].split('/')[-3], r['name'][:60]) for r in rows]
     else: print(__doc__)

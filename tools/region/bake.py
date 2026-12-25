@@ -97,10 +97,10 @@ lev=2.6-(dR-64.6).clamp(min=0)/2.0; H2=torch.where(dR<64.6,prof,torch.maximum(H,
 tr=spline(TRIB,6); dS,_,yS,_=near(tr); inlake=yS>7.9; H=torch.where((dS<40)&(~inlake|(yS>21.5)),torch.minimum(H,yS+(dS-2.6).clamp(min=0)/1.25),H)
 # 저수지와 댐(제체 상류 1:2.6, 하류 1:2.2, 마루 6m)
 dam=[(-552,-338,25),(-640,-372,25),(-752,-398,25),(-800,-404,25)]; dD,sD,_,_=near(spline(dam,6)); lk,_=cap([(-668,-425,58),(-735,-560,122),(-800,-735,34)]); lkn=lk+9*noise(120,51,3)
-H=torch.where(lkn<0,torch.minimum(H,20.5-(-lkn).clamp(0,60)*.17),H); H=torch.where((lkn>=0)&(lkn<26)&(sD>0),torch.maximum(torch.minimum(H,20.5+lkn*.35+lkn**1.6*.06),(20.5+lkn*.18).clamp(max=24)),H)
+H=torch.where(lkn<0,torch.minimum(H,20.5-(-lkn).clamp(0,60)*.17),H); cut=20.5+lkn.clamp(min=0)*.35+lkn.clamp(min=0)**1.6*.06+torch.where(sD>0,0*dD,dD*.9); H=torch.where(lkn>=0,torch.minimum(H,cut),H);
 DAMS=1.0; crestY=25-(dD-3).clamp(min=0)/torch.where(sD*DAMS>0,2.6,2.2)
-inA=(X>-812)&(X<-540); H=torch.where(inA&(dD<60),torch.maximum(H,crestY),H)
-m=(lkn>=0)&(lkn<110)&((sD>0)|(dD>70))&(X>-1000); H=torch.where(m,torch.maximum(H,22.25+lkn*.10),H)   # 호안: 물가 바깥은 늘 수면보다 높다
+inA=(X>-812)&(X<-540); H=torch.where(dD<60,torch.maximum(H,crestY),H)
+m=(lkn>=0)&(X>-1000)&~(inA&(sD<=0)&(dD<60)); H=torch.where(m,torch.maximum(H,22.25+.10*lkn.clamp(max=9)-.55*(lkn-9).clamp(min=0)),H)   # 호안: 물가는 늘 수면보다 높고, 바깥은 비탈로 산자락에 묻힌다
 H=crest(H,[(-30,-900,80),(70,-760,82),(110,-660,80),(150,-615,84),(186,-566,89),(198,-520,91.5)],.42,22); H=crest(H,[(12,-585,46),(50,-570,52),(92,-590,61),(128,-576,70),(158,-590,79)],.40,16)
 # ───────── 도로·철도 절성토 ─────────
 def offset_line(poly,o): p=np.asarray(poly)[:,:2]; t=np.gradient(p,axis=0); t/=np.linalg.norm(t,axis=1)[:,None]; return p+np.stack([-t[:,1],t[:,0]],1)*o
@@ -124,12 +124,12 @@ for k in order:
     elif r['kind']!='levee': roadD=torch.minimum(roadD,torch.where(keep,D-hw,1e9))
 # 고속도로 아래 통로: 도로면을 지형에서 비운다(암거 벽은 구조물로)
 for k in UNDER:
-    a,c=UNDER[k]; D,_,Y,_=near(RS[k]['p']); H=torch.where((Z>a-7)&(Z<c+7)&(D<RS[k]['hw']+1.4),torch.minimum(H,Y-.4),H)
+    a,c=UNDER[k]; D,_,Y,_=near(RS[k]['p']); H=torch.where((Z>a-16)&(Z<c+10)&(D<RS[k]['hw']+2.4),torch.minimum(H,Y-.4),H)
 # 정지 부지: (x0,x1,z0,z1,y,비탈)
 PADS=dict(station=(306,392,-70,64,.60),toll=(-404,-356,632,676,.70),damyard=(-545,-515,-372,-344,25),lookout=(188,204,-538,-520,91.0),pass_=(-52,-12,-905,-868,77.4),resid_w=(-330,-140,-112,215,None),resid_e=(140,300,-112,215,None))
 for k,(x0,x1,z0,z1,y) in PADS.items():
     if y is None: continue
-    q=torch.maximum(torch.maximum(x0-X,X-x1),torch.maximum(z0-Z,Z-z1)); e=q.clamp(min=0); m=(q<18)&(railD>.8); H=torch.where(m,torch.minimum(torch.maximum(H,y-.03-e/1.6),y-.03+e/1.0),H)
+    q=torch.maximum(torch.maximum(x0-X,X-x1),torch.maximum(z0-Z,Z-z1)); e=q.clamp(min=0); m=(q<(45 if k=='damyard' else 18))&(railD>.8); H=torch.where(m,torch.minimum(torch.maximum(H,y-.03-e/1.6),y-.03+e/1.0),H)
 # 읍내 바탕판(ground.js가 직접 그림)
 q=torch.maximum(X.abs()-139,torch.maximum(-125-Z,Z-139)); H=torch.where(q<0,torch.full_like(H,-.6),torch.where(q<14,H*ss(0,14,q)+(.08)*(1-ss(0,14,q)),H)); town=q
 for k in('main_s','main_n','cross_w','cross_e'): D,_,Y,_=near(RS[k]['p']); m=(town>=0)&(town<16)&(D<RS[k]['hw']+.2); H=torch.where(m,Y-.4,H)
