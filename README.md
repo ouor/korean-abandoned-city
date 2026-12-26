@@ -87,7 +87,9 @@ npm run dev
 
 `http://localhost:5199`을 엽니다. API 키는 녹음을 새로 받을 때만 필요합니다. 품질 검사는 `npm run quality`로 돌리며 Python과 Playwright가 필요합니다.
 
-## 출처
+## 라이선스와 출처
+
+코드는 [MIT](LICENSE)입니다. 아래 녹음과 글꼴은 MIT가 아니라 각자의 라이선스를 따릅니다. CC BY 녹음을 다시 쓸 때는 올린이를 밝혀야 합니다.
 
 - **소리:** Freesound의 CC0, CC BY 녹음입니다. [전체 목록](docs/소리출처.md)
 - **글꼴:** 검은고딕, 도현, 동해독도, 구기, 주아, 나눔고딕, 나눔명조, 나눔손글씨 펜. 모두 [SIL OFL 1.1](src/fonts/licenses)이며, 쓰는 글자만 남겨 합쳤습니다.
