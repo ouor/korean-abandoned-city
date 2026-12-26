@@ -21,5 +21,4 @@
 ## 확인 방법 (개발 서버는 이미 5199에서 실행 중, 새로 띄우지 말 것)
 `timeout 28 python tools/shot.py --only ground,<자기모듈> --out shots/<자기모듈> "이름:x,y,z,yaw,pitch[,fov]" ...`
 실행당 약 5~15초. yaw 0=-z, 90=-x(서), -90=+x(동). 결과 jpg를 Read로 **직접 보고** 고친다. 여러 장은 `magick montage a.jpg b.jpg -resize 800x -tile 2x -geometry +4+4 m.jpg` 로 합쳐 본다. 최소 4회는 보고-고치기를 반복한다. 한 명령은 30초를 넘기지 말 것(필요하면 나눠 병렬로).
-참고 사진: C:\Users\ouor\.claude\projects\C--Users-ouor-Codes-opus56-korean-abandoned-city\b83194c6-b2f0-4085-9752-aacb6110667f\tool-results\ 의 mcp-Claude_Browser-blob-1798191383410-{hoky28,vj33bb,m7res7}.jpg (한국 구도심 검색 결과).
 최종 보고는 10줄 이내: 만든 것, 남은 문제, 다른 파일에 필요한 변경.

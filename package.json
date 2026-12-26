@@ -1,7 +1,7 @@
 {
   "name": "rain-old-town",
   "version": "1.0.0",
-  "description": "",
+  "description": "비 내리는 한국의 버려진 소읍을 1인칭으로 걷는 Three.js 씬",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
